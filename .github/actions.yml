@@ -1,0 +1,91 @@
+name: .NET CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - features/develop
+      - features/staging
+      - main
+  pull_request:
+    branches:
+      - features/staging
+      - main
+
+# 1. Capa de variables globales del workflow
+env:
+  DOTNET_VERSION: "10.0.x"
+  CONFIGURATION: "Release"
+  BUILD_DIR: "./artifacts/build"
+  PUBLISH_DIR: "./artifacts/publish"
+
+jobs:
+  # 2. Capa de build: restaura dependencias y compila
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restaurar paquetes NuGet
+        run: dotnet restore
+
+      - name: Compilar solución o proyecto
+        run: dotnet build --configuration ${{ env.CONFIGURATION }} --no-restore
+
+      - name: Guardar artefacto compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-build
+          path: ${{ env.BUILD_DIR }}
+          if-no-files-found: ignore
+
+  # 3. Capa de test: ejecuta pruebas unitarias tras compilar
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restaurar dependencias
+        run: dotnet restore
+
+      - name: Ejecutar pruebas
+        run: dotnet test --configuration ${{ env.CONFIGURATION }} --no-build --verbosity normal
+
+  # 4. Capa de deploy: publica o despliega solo si build y test pasaron
+  deploy:
+    needs: [build, test]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/features/staging' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Publicar aplicación .NET
+        run: dotnet publish --configuration ${{ env.CONFIGURATION }} --output ${{ env.PUBLISH_DIR }}
+
+      - name: Despliegue según rama
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "Desplegando a producción (main)..."
+          else
+            echo "Desplegando a pruebas/staging (features/staging)..."
+          fi
+
+#en proceso de cambio cuando se tengan los archivos necesarios
