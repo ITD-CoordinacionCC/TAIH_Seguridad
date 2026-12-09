@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TAIH.Seguridad.Api/TAIH.Seguridad.Api.csproj" />
+    <Project Path="src/TAIH.Seguridad.Application/TAIH.Seguridad.Application.csproj" />
+    <Project Path="src/TAIH.Seguridad.Domain/TAIH.Seguridad.Domain.csproj" />
+    <Project Path="src/TAIH.Seguridad.Infraestructure/TAIH.Seguridad.Infraestructure.csproj" />
+    <Project Path="src/TAIH.Seguridad.SecurityLibrary/TAIH.Seguridad.SecurityLibrary.csproj" />
+    <Project Path="src/TAIH.Seguridad.WebJobs/TAIH.Seguridad.WebJobs.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TAIH.Seguridad.IntegrationTests/TAIH.Seguridad.IntegrationTests.csproj" />
+    <Project Path="tests/TAIH.Seguridad.SecurityTests/TAIH.Seguridad.SecurityTests.csproj" />
+    <Project Path="tests/TAIH.Seguridad.UnitTests/TAIH.Seguridad.UnitTests.csproj" />
+  </Folder>
+</Solution>
