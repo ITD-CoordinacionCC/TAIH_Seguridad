@@ -20,7 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TAIH.Seguridad.Api\TAIH.Seguridad.Api.csproj" />
-    <ProjectReference Include="..\..\src\TAIH.Seguridad.Infraestructure\TAIH.Seguridad.Infraestructure.csproj" />
+    <ProjectReference Include="..\..\src\TAIH.Seguridad.Infrastructure\TAIH.Seguridad.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

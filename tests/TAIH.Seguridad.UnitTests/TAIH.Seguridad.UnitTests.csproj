@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TAIH.Seguridad.Domain\TAIH.Seguridad.Domain.csproj" />
     <ProjectReference Include="..\..\src\TAIH.Seguridad.Application\TAIH.Seguridad.Application.csproj" />
+    <ProjectReference Include="..\..\src\TAIH.Seguridad.Infrastructure\TAIH.Seguridad.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\TAIH.Seguridad.Api\TAIH.Seguridad.Api.csproj" />
   </ItemGroup>
 
 </Project>

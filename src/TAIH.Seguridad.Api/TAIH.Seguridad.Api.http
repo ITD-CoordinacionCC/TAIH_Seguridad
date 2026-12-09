@@ -1,6 +1,18 @@
 @TAIH.Seguridad.Api_HostAddress = http://localhost:5089
 
-GET {{TAIH.Seguridad.Api_HostAddress}}/weatherforecast/
+POST {{TAIH.Seguridad.Api_HostAddress}}/api/auth/login
 Accept: application/json
+Content-Type: application/json
+
+{
+  "nombreUsuario": "{{usuario}}",
+  "password": "{{password}}"
+}
+
+### Módulo con el token recibido
+
+GET {{TAIH.Seguridad.Api_HostAddress}}/api/modulos/URG
+Accept: application/json
+Authorization: Bearer {{accessToken}}
 
 ###

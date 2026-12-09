@@ -1,4 +1,5 @@
-name: .NET CI/CD Pipeline
+
+name: .NET CI Pipeline
 
 on:
   push:
@@ -6,22 +7,51 @@ on:
       - features/develop
       - features/staging
       - main
+
   pull_request:
     branches:
+      - features/develop
       - features/staging
       - main
 
-# 1. Capa de variables globales del workflow
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dotnet-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   DOTNET_VERSION: "10.0.x"
   CONFIGURATION: "Release"
-  BUILD_DIR: "./artifacts/build"
-  PUBLISH_DIR: "./artifacts/publish"
 
 jobs:
-  # 2. Capa de build: restaura dependencias y compila
-  build:
+  build-and-test:
+    name: Build and Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # PostgreSQL temporal para las pruebas de integración
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hospital_seguridad_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hospital_seguridad_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      ConnectionStrings__Seguridad: "Host=localhost;Port=5432;Database=hospital_seguridad_test;Username=postgres;Password=postgres"
+
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
@@ -34,58 +64,22 @@ jobs:
       - name: Restaurar paquetes NuGet
         run: dotnet restore
 
-      - name: Compilar solución o proyecto
+      - name: Compilar solución
         run: dotnet build --configuration ${{ env.CONFIGURATION }} --no-restore
 
-      - name: Guardar artefacto compilado
+      - name: Ejecutar pruebas
+        run: >
+          dotnet test
+          --configuration ${{ env.CONFIGURATION }}
+          --no-build
+          --no-restore
+          --logger "trx;LogFileName=TestResults.trx"
+          --results-directory ./TestResults
+
+      - name: Guardar resultados de pruebas
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dotnet-build
-          path: ${{ env.BUILD_DIR }}
-          if-no-files-found: ignore
-
-  # 3. Capa de test: ejecuta pruebas unitarias tras compilar
-  test:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
-
-      - name: Configurar .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-
-      - name: Restaurar dependencias
-        run: dotnet restore
-
-      - name: Ejecutar pruebas
-        run: dotnet test --configuration ${{ env.CONFIGURATION }} --no-build --verbosity normal
-
-  # 4. Capa de deploy: publica o despliega solo si build y test pasaron
-  deploy:
-    needs: [build, test]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/features/staging' || github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
-
-      - name: Configurar .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-
-      - name: Publicar aplicación .NET
-        run: dotnet publish --configuration ${{ env.CONFIGURATION }} --output ${{ env.PUBLISH_DIR }}
-
-      - name: Despliegue según rama
-        run: |
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "Desplegando a producción (main)..."
-          else
-            echo "Desplegando a pruebas/staging (features/staging)..."
-          fi
-
-#en proceso de cambio cuando se tengan los archivos necesarios
+          name: test-results
+          path: ./TestResults/
+          if-no-files-found: warn

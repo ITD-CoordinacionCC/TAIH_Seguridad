@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\TAIH.Seguridad.Infraestructure\TAIH.Seguridad.Infraestructure.csproj" />
+    <ProjectReference Include="..\TAIH.Seguridad.Infrastructure\TAIH.Seguridad.Infrastructure.csproj" />
     <ProjectReference Include="..\TAIH.Seguridad.Application\TAIH.Seguridad.Application.csproj" />
   </ItemGroup>
 </Project>
