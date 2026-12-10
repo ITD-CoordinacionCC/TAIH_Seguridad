@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- Compilación: el SDK solo existe en esta etapa y no llega a la imagen final ---
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restaurar primero solo con los .csproj aprovecha la caché de capas.
