@@ -23,6 +23,362 @@ namespace TAIH.Seguridad.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.AlertaSeguridad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AtendidaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atendida_utc");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime>("GeneradaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("generada_utc");
+
+                    b.Property<Guid?>("IncidenteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incidente_id");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("origen");
+
+                    b.Property<string>("Severidad")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("severidad");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidenteId");
+
+                    b.HasIndex("Estado", "GeneradaUtc");
+
+                    b.ToTable("alerta_seguridad", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.BitacoraActividad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("accion");
+
+                    b.Property<string>("ActorExternoId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("actor_externo_id");
+
+                    b.Property<string>("DetallesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("detalles");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_utc");
+
+                    b.Property<string>("ModuloOrigen")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("modulo_origen");
+
+                    b.Property<string>("Recurso")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("recurso");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("TipoActor")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_actor");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaUtc");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("ModuloOrigen", "FechaUtc");
+
+                    b.ToTable("bitacora_actividad", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.EventoSeguridad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DatosJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("datos");
+
+                    b.Property<string>("EstadoProcesamiento")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado_procesamiento");
+
+                    b.Property<string>("ModuloOrigen")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("modulo_origen");
+
+                    b.Property<DateTime>("RecibidoUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recibido_utc");
+
+                    b.Property<string>("ReferenciaExterna")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("referencia_externa");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstadoProcesamiento", "RecibidoUtc");
+
+                    b.HasIndex("ModuloOrigen", "ReferenciaExterna")
+                        .IsUnique();
+
+                    b.ToTable("evento_seguridad", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.HallazgoSeguridad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DetallesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("detalles");
+
+                    b.Property<DateTime>("DetectadoUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detectado_utc");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("referencia");
+
+                    b.Property<DateTime?>("ResueltoUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resuelto_utc");
+
+                    b.Property<string>("Severidad")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("severidad");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Estado", "Severidad");
+
+                    b.HasIndex("Tipo", "Referencia")
+                        .IsUnique();
+
+                    b.ToTable("hallazgo_seguridad", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.IncidenteSeguridad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CerradoUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cerrado_utc");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<DateTime>("DetectadoUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detectado_utc");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Severidad")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("severidad");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("Estado", "Severidad");
+
+                    b.ToTable("incidente_seguridad", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.Permiso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("modulo");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Modulo", "Codigo")
+                        .IsUnique();
+
+                    b.ToTable("permiso", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.ResultadoPruebaSeguridad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DetallesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("detalles");
+
+                    b.Property<DateTime>("EjecutadaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ejecutada_utc");
+
+                    b.Property<string>("IdentificadorPrueba")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("identificador_prueba");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EjecutadaUtc");
+
+                    b.ToTable("resultado_prueba_seguridad", "seguridad");
+                });
+
             modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.Rol", b =>
                 {
                     b.Property<Guid>("Id")
@@ -56,6 +412,62 @@ namespace TAIH.Seguridad.Infrastructure.Persistence.Migrations
                     b.ToTable("rol", "seguridad");
                 });
 
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.RolPermiso", b =>
+                {
+                    b.Property<Guid>("RolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rol_id");
+
+                    b.Property<Guid>("PermisoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("permiso_id");
+
+                    b.HasKey("RolId", "PermisoId");
+
+                    b.HasIndex("PermisoId");
+
+                    b.ToTable("rol_permiso", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.SesionUsuario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AgenteUsuario")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("agente_usuario");
+
+                    b.Property<string>("DireccionIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("direccion_ip");
+
+                    b.Property<DateTime>("EmitidaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("emitida_utc");
+
+                    b.Property<DateTime>("ExpiraUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_utc");
+
+                    b.Property<DateTime?>("RevocadaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revocada_utc");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "ExpiraUtc");
+
+                    b.ToTable("sesion_usuario", "seguridad");
+                });
+
             modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -66,9 +478,25 @@ namespace TAIH.Seguridad.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("activo");
 
+                    b.Property<DateTime>("ActualizadoUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_utc")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<DateTime?>("BloqueadoHastaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bloqueado_hasta_utc");
+
                     b.Property<DateTime>("CreadoUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_utc");
+
+                    b.Property<int>("IntentosFallidos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("intentos_fallidos");
 
                     b.Property<string>("NombreUsuario")
                         .IsRequired()
@@ -107,15 +535,75 @@ namespace TAIH.Seguridad.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("rol_id");
 
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
+
                     b.Property<DateTime>("AsignadoUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("asignado_utc");
+
+                    b.Property<DateTime?>("RevocadoUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revocado_utc");
 
                     b.HasKey("UsuarioId", "RolId");
 
                     b.HasIndex("RolId");
 
                     b.ToTable("usuario_rol", "seguridad");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.AlertaSeguridad", b =>
+                {
+                    b.HasOne("TAIH.Seguridad.Domain.Entities.IncidenteSeguridad", "Incidente")
+                        .WithMany("Alertas")
+                        .HasForeignKey("IncidenteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Incidente");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.BitacoraActividad", b =>
+                {
+                    b.HasOne("TAIH.Seguridad.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.RolPermiso", b =>
+                {
+                    b.HasOne("TAIH.Seguridad.Domain.Entities.Permiso", "Permiso")
+                        .WithMany("Roles")
+                        .HasForeignKey("PermisoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TAIH.Seguridad.Domain.Entities.Rol", "Rol")
+                        .WithMany()
+                        .HasForeignKey("RolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Permiso");
+
+                    b.Navigation("Rol");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.SesionUsuario", b =>
+                {
+                    b.HasOne("TAIH.Seguridad.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.UsuarioRol", b =>
@@ -135,6 +623,16 @@ namespace TAIH.Seguridad.Infrastructure.Persistence.Migrations
                     b.Navigation("Rol");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.IncidenteSeguridad", b =>
+                {
+                    b.Navigation("Alertas");
+                });
+
+            modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.Permiso", b =>
+                {
+                    b.Navigation("Roles");
                 });
 
             modelBuilder.Entity("TAIH.Seguridad.Domain.Entities.Rol", b =>

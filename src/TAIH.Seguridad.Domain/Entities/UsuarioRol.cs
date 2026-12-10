@@ -9,6 +9,7 @@ public sealed class UsuarioRol
         UsuarioId = usuarioId;
         RolId = rolId;
         AsignadoUtc = DateTime.UtcNow;
+        Activo = true;
     }
 
     public Guid UsuarioId { get; private set; }
@@ -16,4 +17,6 @@ public sealed class UsuarioRol
     public Guid RolId { get; private set; }
     public Rol Rol { get; private set; } = null!;
     public DateTime AsignadoUtc { get; private set; }
+    public DateTime? RevocadoUtc { get; private set; }
+    public bool Activo { get; private set; }
 }

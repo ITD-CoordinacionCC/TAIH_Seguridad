@@ -7,6 +7,6 @@ namespace TAIH.Seguridad.Infrastructure.Persistence;
 public sealed class LoginRepository(SeguridadDbContext dbContext) : ILoginRepository
 {
     public Task<Usuario?> FindByUsernameAsync(string username, CancellationToken cancellationToken) =>
-        dbContext.Usuarios.Include(x => x.Roles).ThenInclude(x => x.Rol)
+        dbContext.Usuarios.Include(x => x.Roles.Where(assignment => assignment.Activo)).ThenInclude(x => x.Rol)
             .SingleOrDefaultAsync(x => x.NombreUsuario == username, cancellationToken);
 }

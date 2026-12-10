@@ -50,6 +50,7 @@ jobs:
           --health-retries 5
 
     env:
+      ConnectionStrings__Seguridad_Test: "Host=localhost;Port=5432;Database=hospital_seguridad_test;Username=postgres;Password=postgres"
       ConnectionStrings__Seguridad: "Host=localhost;Port=5432;Database=hospital_seguridad_test;Username=postgres;Password=postgres"
 
     steps:

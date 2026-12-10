@@ -7,8 +7,9 @@ public sealed class SeguridadDbContextFactory : IDesignTimeDbContextFactory<Segu
 {
     public SeguridadDbContext CreateDbContext(string[] args)
     {
-        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Seguridad")
-            ?? "Host=localhost;Database=hospital_seguridad;Username=postgres";
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Seguridad");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException("Define ConnectionStrings__Seguridad antes de ejecutar herramientas EF Core para impedir el uso accidental de otra base.");
         var options = new DbContextOptionsBuilder<SeguridadDbContext>()
             .UseNpgsql(connectionString)
             .Options;

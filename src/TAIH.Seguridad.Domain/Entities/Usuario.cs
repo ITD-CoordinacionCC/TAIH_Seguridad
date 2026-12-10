@@ -12,6 +12,7 @@ public sealed class Usuario
         PasswordHash = passwordHash;
         Activo = true;
         CreadoUtc = DateTime.UtcNow;
+        ActualizadoUtc = CreadoUtc;
     }
 
     public Guid Id { get; private set; }
@@ -19,6 +20,9 @@ public sealed class Usuario
     public string NombreUsuario { get; private set; } = string.Empty;
     public string PasswordHash { get; private set; } = string.Empty;
     public bool Activo { get; private set; }
+    public int IntentosFallidos { get; private set; }
+    public DateTime? BloqueadoHastaUtc { get; private set; }
     public DateTime CreadoUtc { get; private set; }
+    public DateTime ActualizadoUtc { get; private set; }
     public ICollection<UsuarioRol> Roles { get; private set; } = new List<UsuarioRol>();
 }
