@@ -1,0 +1,8 @@
+# Excepciones del escaneo de la imagen. Cada una lleva motivo y fecha de vencimiento:
+# al vencer, Trivy vuelve a reportarla y el CI falla otra vez.
+
+# libc6 2.39-0ubuntu8.12 en mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled.
+# Ubuntu ya publicó 2.39-0ubuntu8.13, pero Microsoft aún no reconstruye la imagen chiseled
+# (no tiene apt, no se puede actualizar dentro del Dockerfile). Requiere controlar la variable
+# OUTPUT_CHARSET del proceso, que la API no expone. Quitar en cuanto la imagen base traiga el parche.
+CVE-2026-136270 exp:2027-01-09

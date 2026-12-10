@@ -55,10 +55,10 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
@@ -90,7 +90,7 @@ jobs:
 
       - name: Guardar resultados de pruebas
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: ./TestResults/
@@ -104,14 +104,14 @@ jobs:
 
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Construir imagen
         run: docker build --pull --tag taih-seguridad-api:${{ github.sha }} .
 
       # Falla si la imagen tiene vulnerabilidades ALTAS o CRÍTICAS que ya tengan parche.
       - name: Escanear imagen con Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: taih-seguridad-api:${{ github.sha }}
           format: table
@@ -119,10 +119,12 @@ jobs:
           ignore-unfixed: true
           vuln-type: os,library
           severity: CRITICAL,HIGH
+          # Excepciones temporales con motivo y fecha de vencimiento.
+          trivyignores: .trivyignore
 
       # Malas configuraciones en el Dockerfile (por ejemplo, correr como root).
       - name: Revisar configuración del Dockerfile
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           scan-type: config
           scan-ref: .

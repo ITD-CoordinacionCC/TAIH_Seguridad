@@ -1,4 +1,6 @@
-# Propone actualizaciones cuando salen parches de seguridad para paquetes, imágenes base y acciones.
+# Propone parches de seguridad para paquetes, imágenes base y acciones.
+# Solo versiones menores y parches en NuGet y Docker: el proyecto se queda en .NET 10 (LTS)
+# y MediatR 12 (desde la v13 MediatR exige licencia comercial). Los saltos mayores se deciden a mano.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -6,15 +8,27 @@ updates:
     schedule:
       interval: weekly
     target-branch: features/develop
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      nuget-menores:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: docker
     directory: "/"
     schedule:
       interval: weekly
     target-branch: features/develop
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
     target-branch: features/develop
+    groups:
+      acciones:
+        patterns: ["*"]
