@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Manejo de vulnerabilidades de dependencias (NuGetAudit).
+    "all" revisa también los paquetes transitivos y las advertencias moderada, alta o crítica
+    se tratan como error. El bloqueo que siempre se aplica es el paso de CI
+    "dotnet list package vulnerable include-transitive" (ver .github/workflows/actions.yml).
+  -->
+  <PropertyGroup>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>moderate</NuGetAuditLevel>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

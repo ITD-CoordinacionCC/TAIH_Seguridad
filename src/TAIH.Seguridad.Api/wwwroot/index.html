@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Iniciar sesión · TAIH Seguridad</title>
+    <link rel="stylesheet" href="/css/login.css" />
+    <script type="module" src="/js/login.js"></script>
+</head>
+<body>
+    <main class="contenedor">
+        <!-- Pantalla de login -->
+        <section id="vista-login" class="tarjeta" aria-labelledby="titulo-login">
+            <header class="encabezado">
+                <span class="marca" aria-hidden="true">TAIH</span>
+                <h1 id="titulo-login">Iniciar sesión</h1>
+                <p class="subtitulo">Use su cuenta del hospital para entrar a los módulos asignados.</p>
+            </header>
+
+            <div id="alerta" class="alerta" role="alert" hidden></div>
+
+            <form id="formulario" class="formulario" novalidate>
+                <label for="usuario">Usuario</label>
+                <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none"
+                       spellcheck="false" maxlength="100" required autofocus />
+                <span id="error-usuario" class="error" aria-live="polite"></span>
+
+                <label for="password">Contraseña</label>
+                <input id="password" name="password" type="password" autocomplete="current-password"
+                       maxlength="256" required />
+                <span id="error-password" class="error" aria-live="polite"></span>
+
+                <button id="boton-entrar" type="submit" class="boton">Entrar</button>
+            </form>
+
+            <p class="nota">Tras 5 intentos fallidos la cuenta se bloquea 15 minutos.</p>
+        </section>
+
+        <!-- Vista tras el login: solo se muestra cuando el servidor confirma el token (GET /api/auth/me) -->
+        <section id="vista-panel" class="tarjeta tarjeta-ancha" aria-labelledby="titulo-panel" hidden>
+            <header class="encabezado encabezado-fila">
+                <div>
+                    <span class="marca" aria-hidden="true">TAIH</span>
+                    <h1 id="titulo-panel"></h1>
+                    <p id="vencimiento" class="subtitulo"></p>
+                </div>
+                <button id="boton-salir" type="button" class="boton boton-secundario">Cerrar sesión</button>
+            </header>
+
+            <h2 class="titulo-seccion">Módulos con acceso</h2>
+            <p id="sin-modulos" class="vacio" hidden>Su cuenta no tiene roles activos. Pida a Seguridad Informática que le asigne uno.</p>
+            <ul id="modulos" class="modulos"></ul>
+        </section>
+    </main>
+    <footer class="pie">Hospital TAIH · Módulo de Seguridad Informática</footer>
+</body>
+</html>

@@ -157,6 +157,9 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         startInfo.Environment["Jwt__Issuer"] = "hospital-seguridad";
         startInfo.Environment["Jwt__Audience"] = "hospital-api";
         startInfo.Environment["Jwt__ExpiresInSeconds"] = "3600";
+        // Todas las pruebas llegan desde 127.0.0.1; el límite de login real se prueba en las unitarias.
+        startInfo.Environment["Seguridad__Proteccion__LoginPorMinutoPorIp"] = "1000";
+        startInfo.Environment["Seguridad__Proteccion__PeticionesPorMinutoPorIp"] = "10000";
         startInfo.Environment.Remove("BootstrapAdmin__NombreUsuario");
         startInfo.Environment.Remove("BootstrapAdmin__Password");
         startInfo.Environment.Remove("BootstrapAdmin__PersonalUuid");

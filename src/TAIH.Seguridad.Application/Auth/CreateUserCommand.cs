@@ -1,17 +1,18 @@
 using FluentValidation;
-using MediatR;
+using TAIH.Seguridad.Application.Common;
 
 namespace TAIH.Seguridad.Application.Auth;
 
 public sealed record RoleAssignment(string Modulo, string Codigo);
-public sealed record CreateUserCommand(Guid PersonalUuid, string NombreUsuario, string Password, IReadOnlyList<RoleAssignment> Roles) : IRequest<Guid>;
+public sealed record CreateUserCommand(Guid PersonalUuid, string NombreUsuario, string Password, IReadOnlyList<RoleAssignment> Roles) : ICommand<Guid>;
 
 public sealed class CreateUserValidator : AbstractValidator<CreateUserCommand>
 {
     public CreateUserValidator()
     {
         RuleFor(x => x.PersonalUuid).NotEmpty();
-        RuleFor(x => x.NombreUsuario).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.NombreUsuario).NotEmpty().MaximumLength(100)
+            .Matches(FormatoNombreUsuario.Patron).WithMessage(FormatoNombreUsuario.Mensaje);
         RuleFor(x => x.Password).NotEmpty().MinimumLength(12).MaximumLength(256);
         RuleFor(x => x.Roles)
             .Cascade(CascadeMode.Stop)
@@ -43,7 +44,7 @@ public interface IUserAdministrationRepository
 }
 
 public sealed class CreateUserHandler(IUserAdministrationRepository repository, IPasswordHasher passwordHasher)
-    : IRequestHandler<CreateUserCommand, Guid>
+    : ICommandHandler<CreateUserCommand, Guid>
 {
     public Task<Guid> Handle(CreateUserCommand request, CancellationToken cancellationToken) =>
         repository.CreateAsync(request, passwordHasher.Hash(request.Password), cancellationToken);

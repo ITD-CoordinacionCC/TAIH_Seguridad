@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAIH.Seguridad.Api.Contracts;
 using TAIH.Seguridad.Application.Auth;
+using TAIH.Seguridad.Application.Queries;
 
 namespace TAIH.Seguridad.Api.Controllers;
 
@@ -11,6 +12,12 @@ namespace TAIH.Seguridad.Api.Controllers;
 [Authorize(Roles = "SEG_ADMIN")]
 public sealed class RolesController(ISender sender) : ControllerBase
 {
+    /// <summary>Consulta (réplica).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Listar([FromQuery] string? modulo, CancellationToken cancellationToken) =>
+        Ok(new { data = await sender.Send(new ListarRolesQuery(modulo), cancellationToken) });
+
+    /// <summary>Comando (primaria).</summary>
     [HttpPost]
     public async Task<IActionResult> Crear(CreateRoleRequest request, CancellationToken cancellationToken)
     {
@@ -23,11 +30,6 @@ public sealed class RolesController(ISender sender) : ControllerBase
         {
             return Conflict(new ApiErrorResponse([new ApiError("ROL_DUPLICADO", "Conflict",
                 "Ya existe ese rol para el módulo indicado.", 409)]));
-        }
-        catch (FluentValidation.ValidationException exception)
-        {
-            return BadRequest(new ApiErrorResponse(exception.Errors.Select(error => new ApiError(
-                "SOLICITUD_INVALIDA", "Bad Request", error.ErrorMessage, 400)).ToArray()));
         }
     }
 }

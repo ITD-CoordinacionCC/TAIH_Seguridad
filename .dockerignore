@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+**/TestResults/
+.git/
+.github/
+tests/
+docker/
+scripts/
+sql/
+*.md
+.env
+.env.*
+docker-compose*.yml

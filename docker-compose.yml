@@ -1,0 +1,94 @@
+# Entorno local: API + PostgreSQL primaria (escritura) + réplica en streaming (lectura).
+# Copie .env.example a .env, ponga sus secretos y ejecute:  docker compose up -d --build
+
+name: taih-seguridad
+
+x-postgres: &postgres
+  image: postgres:16-alpine
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  db-primaria:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: hospital_seguridad
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+      REPLICACION_PASSWORD: ${REPLICACION_PASSWORD:?Defina REPLICACION_PASSWORD en .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD en .env}
+    command: >
+      postgres
+      -c wal_level=replica
+      -c max_wal_senders=5
+      -c wal_keep_size=256MB
+      -c password_encryption=scram-sha-256
+    volumes:
+      - primaria-datos:/var/lib/postgresql/data
+      - ./docker/postgres/primaria:/docker-entrypoint-initdb.d:ro
+      - ./scripts:/esquema:ro
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      # Por TCP: durante la inicialización postgres solo escucha por socket local.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "hospital_seguridad"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  db-replica:
+    <<: *postgres
+    depends_on:
+      db-primaria:
+        condition: service_healthy
+    environment:
+      PRIMARIA_HOST: db-primaria
+      REPLICACION_PASSWORD: ${REPLICACION_PASSWORD:?Defina REPLICACION_PASSWORD en .env}
+    entrypoint: ["/bin/sh", "/replica/entrypoint.sh"]
+    volumes:
+      - replica-datos:/var/lib/postgresql/data
+      - ./docker/postgres/replica:/replica:ro
+    ports:
+      - "127.0.0.1:5434:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "hospital_seguridad"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build: .
+    image: taih-seguridad-api:local
+    restart: unless-stopped
+    depends_on:
+      db-primaria:
+        condition: service_healthy
+      db-replica:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Seguridad: "Host=db-primaria;Port=5432;Database=hospital_seguridad;Username=seguridad_app;Password=${APP_DB_PASSWORD}"
+      ConnectionStrings__SeguridadLectura: "Host=db-replica;Port=5432;Database=hospital_seguridad;Username=seguridad_app;Password=${APP_DB_PASSWORD}"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Defina JWT_SIGNING_KEY en .env}
+      Jwt__Issuer: hospital-seguridad
+      Jwt__Audience: hospital-api
+      Jwt__ExpiresInSeconds: "3600"
+      BootstrapAdmin__NombreUsuario: ${BOOTSTRAP_ADMIN_USUARIO:-}
+      BootstrapAdmin__PersonalUuid: ${BOOTSTRAP_ADMIN_PERSONAL_UUID:-}
+      BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Contenedor endurecido: sistema de archivos de solo lectura, sin capacidades de Linux.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+
+volumes:
+  primaria-datos:
+  replica-datos:

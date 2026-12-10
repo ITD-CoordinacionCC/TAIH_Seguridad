@@ -7,6 +7,8 @@ using TAIH.Seguridad.Infrastructure.Auth;
 using TAIH.Seguridad.Api.Auth;
 using TAIH.Seguridad.Application.Auth;
 using TAIH.Seguridad.Api.Contracts;
+using TAIH.Seguridad.Api.Salud;
+using TAIH.Seguridad.SecurityLibrary;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -31,6 +33,10 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
 });
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddTaihProteccion(builder.Configuration);
+builder.Services.AddHealthChecks()
+    .AddCheck<BasePrimariaHealthCheck>("primaria")
+    .AddCheck<ReplicaLecturaHealthCheck>("replica");
 builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
 builder.Services.AddHostedService<AdminBootstrapService>();
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
@@ -129,11 +135,22 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    ExceptionHandler = ErroresNoControlados.ManejarAsync,
+    // Los 400 de validación son esperados; solo se registran como error los fallos reales.
+    SuppressDiagnosticsCallback = context => context.Exception is FluentValidation.ValidationException
+});
+app.UseTaihProteccion();
 app.UseHttpsRedirection();
+// Pantalla de login (TypeScript compilado en wwwroot/js). Mismo origen que la API: no requiere CORS.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/api/health", SaludRespuesta.Opciones()).AllowAnonymous();
 
 app.Run();

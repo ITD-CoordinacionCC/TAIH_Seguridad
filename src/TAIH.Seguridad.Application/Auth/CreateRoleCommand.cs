@@ -1,9 +1,9 @@
 using FluentValidation;
-using MediatR;
+using TAIH.Seguridad.Application.Common;
 
 namespace TAIH.Seguridad.Application.Auth;
 
-public sealed record CreateRoleCommand(string Modulo, string Codigo, string Nombre) : IRequest<Guid>;
+public sealed record CreateRoleCommand(string Modulo, string Codigo, string Nombre) : ICommand<Guid>;
 
 public sealed class CreateRoleValidator : AbstractValidator<CreateRoleCommand>
 {
@@ -20,7 +20,7 @@ public interface IRoleAdministrationRepository
     Task<Guid> CreateAsync(CreateRoleCommand command, CancellationToken cancellationToken);
 }
 
-public sealed class CreateRoleHandler(IRoleAdministrationRepository repository) : IRequestHandler<CreateRoleCommand, Guid>
+public sealed class CreateRoleHandler(IRoleAdministrationRepository repository) : ICommandHandler<CreateRoleCommand, Guid>
 {
     public Task<Guid> Handle(CreateRoleCommand request, CancellationToken cancellationToken) =>
         repository.CreateAsync(request, cancellationToken);
