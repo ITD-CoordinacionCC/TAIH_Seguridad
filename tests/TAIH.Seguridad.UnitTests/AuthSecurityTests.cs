@@ -42,23 +42,23 @@ public sealed class AuthSecurityTests
     [Fact]
     public void JwtIssuer_ContainsHumanClaimsAndAllAssignedModuleRoles()
     {
-        var key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(64);
+        var llave = LlaveFirmaJwt.Desde(System.Security.Cryptography.RSA.Create(2048));
         var options = Options.Create(new JwtOptions
         {
             Issuer = "hospital-seguridad",
             Audience = "hospital-api",
-            SigningKey = key,
             ExpiresInSeconds = 3600
         });
         var user = CreateUserWithRoles(
             new RoleAssignment("URG", "MEDICO"),
             new RoleAssignment("QX", "CIRUJANO"));
 
-        var (encoded, expiresIn) = new JwtTokenIssuer(options).Issue(user);
+        var (encoded, expiresIn) = new JwtTokenIssuer(options, llave).Issue(user);
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(encoded);
 
         Assert.Equal(3600, expiresIn);
-        Assert.Equal("HS256", jwt.Header.Alg);
+        Assert.Equal("RS256", jwt.Header.Alg);
+        Assert.Equal(llave.KeyId, jwt.Header.Kid);
         Assert.Equal("hospital-seguridad", jwt.Issuer);
         Assert.Contains("hospital-api", jwt.Audiences);
         Assert.Equal(user.Id.ToString(), jwt.Claims.Single(x => x.Type == "sub").Value);

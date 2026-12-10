@@ -153,7 +153,8 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         startInfo.Environment["ASPNETCORE_URLS"] = $"http://127.0.0.1:{port}";
         startInfo.Environment["ConnectionStrings__Seguridad"] = _connectionString!;
-        startInfo.Environment["Jwt__SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
+        using (var rsa = System.Security.Cryptography.RSA.Create(3072))
+            startInfo.Environment["Jwt__PrivateKey"] = Convert.ToBase64String(rsa.ExportPkcs8PrivateKey());
         startInfo.Environment["Jwt__Issuer"] = "hospital-seguridad";
         startInfo.Environment["Jwt__Audience"] = "hospital-api";
         startInfo.Environment["Jwt__ExpiresInSeconds"] = "3600";
@@ -208,6 +209,42 @@ public sealed class PostgresApiLoginTests(PostgresApiFixture fixture)
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("token", json.RootElement.GetProperty("data").GetProperty("type").GetString());
         Assert.Equal("Bearer", json.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("tokenType").GetString());
+    }
+
+    [PostgresFact]
+    public async Task TokenRs256_SeValidaConElJwksPublicadoYSeRechazaUnoHs256()
+    {
+        using var login = await fixture.LoginAsync(fixture.WorkerUsername, fixture.WorkerPassword);
+        using var loginJson = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var token = loginJson.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("accessToken").GetString()!;
+
+        using var configuracion = JsonDocument.Parse(await fixture.Client.GetStringAsync("/.well-known/openid-configuration"));
+        Assert.Equal("hospital-seguridad", configuracion.RootElement.GetProperty("issuer").GetString());
+        var jwksUri = new Uri(configuracion.RootElement.GetProperty("jwks_uri").GetString()!);
+        var jwks = new Microsoft.IdentityModel.Tokens.JsonWebKeySet(await fixture.Client.GetStringAsync(jwksUri.PathAndQuery));
+
+        var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler { MapInboundClaims = false };
+        var principal = handler.ValidateToken(token, new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+        {
+            ValidIssuer = "hospital-seguridad",
+            ValidAudience = "hospital-api",
+            IssuerSigningKeys = jwks.GetSigningKeys(),
+            ValidAlgorithms = ["RS256"]
+        }, out _);
+        Assert.False(string.IsNullOrEmpty(principal.FindFirst("sub")?.Value));
+
+        // Un token HS256 (como los de antes) ya no se acepta, tenga la llave que tenga.
+        var falso = handler.WriteToken(new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(
+            "hospital-seguridad", "hospital-api",
+            [new("sub", Guid.NewGuid().ToString()), new("rol", "SEG_ADMIN"), new("modulo", "SEG")],
+            DateTime.UtcNow, DateTime.UtcNow.AddMinutes(5),
+            new Microsoft.IdentityModel.Tokens.SigningCredentials(
+                new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64)),
+                Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256)));
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        peticion.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", falso);
+        using var respuesta = await fixture.Client.SendAsync(peticion);
+        Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }
 
     [PostgresFact]

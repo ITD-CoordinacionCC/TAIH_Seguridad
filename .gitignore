@@ -55,3 +55,8 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Llaves privadas JWT (RS256) y otros secretos locales
+secretos/
+*.pem
+*.key

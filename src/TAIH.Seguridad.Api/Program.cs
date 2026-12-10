@@ -40,22 +40,9 @@ builder.Services.AddHealthChecks()
 builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
 builder.Services.AddHostedService<AdminBootstrapService>();
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
-var signingKeyBase64 = jwtSection["SigningKey"];
-if (string.IsNullOrWhiteSpace(signingKeyBase64))
-    throw new InvalidOperationException("Falta Jwt__SigningKey. Configure una llave aleatoria codificada en Base64.");
-
-byte[] signingKey;
-try
-{
-    signingKey = Convert.FromBase64String(signingKeyBase64);
-}
-catch (FormatException exception)
-{
-    throw new InvalidOperationException("Jwt__SigningKey debe ser una cadena Base64 válida.", exception);
-}
-
-if (signingKey.Length < 64)
-    throw new InvalidOperationException("Jwt__SigningKey debe decodificarse a un mínimo de 64 bytes.");
+// RS256: la llave privada firma aquí; los demás módulos validan con la pública de /.well-known/jwks.json.
+var llaveFirma = LlaveFirmaJwt.Cargar(jwtSection);
+builder.Services.AddSingleton(llaveFirma);
 
 var configuredLifetimeValue = jwtSection["ExpiresInSeconds"];
 if (configuredLifetimeValue is not null &&
@@ -66,7 +53,6 @@ var jwt = new JwtOptions
 {
     Issuer = jwtSection["Issuer"] ?? "hospital-seguridad",
     Audience = jwtSection["Audience"] ?? "hospital-api",
-    SigningKey = signingKey,
     ExpiresInSeconds = int.TryParse(configuredLifetimeValue, out var configuredLifetime)
         ? configuredLifetime
         : 3600
@@ -81,7 +67,6 @@ builder.Services.Configure<JwtOptions>(options =>
 {
     options.Issuer = jwt.Issuer;
     options.Audience = jwt.Audience;
-    options.SigningKey = jwt.SigningKey;
     options.ExpiresInSeconds = jwt.ExpiresInSeconds;
 });
 
@@ -95,7 +80,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateAudience = true,
         ValidAudience = jwt.Audience,
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(jwt.SigningKey),
+        // Solo la llave pública y solo RS256: un token HS256 o "none" se rechaza aunque alguien tenga otra llave.
+        IssuerSigningKey = llaveFirma.Publica,
+        ValidAlgorithms = [LlaveFirmaJwt.Algoritmo],
+        RequireSignedTokens = true,
+        RequireExpirationTime = true,
         ValidateLifetime = true,
         ClockSkew = TimeSpan.FromSeconds(30),
         RoleClaimType = "rol",
@@ -151,6 +140,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapDescubrimientoJwt();
 app.MapHealthChecks("/api/health", SaludRespuesta.Opciones()).AllowAnonymous();
 
 app.Run();

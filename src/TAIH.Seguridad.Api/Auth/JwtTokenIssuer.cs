@@ -8,12 +8,13 @@ using TAIH.Seguridad.Infrastructure.Auth;
 
 namespace TAIH.Seguridad.Api.Auth;
 
-public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : ITokenIssuer
+/// <summary>Emite los JWT firmados con RS256. El encabezado lleva el kid de la llave publicada en el JWKS.</summary>
+public sealed class JwtTokenIssuer(IOptions<JwtOptions> options, LlaveFirmaJwt llave) : ITokenIssuer
 {
     public (string Token, int ExpiresIn) Issue(Usuario usuario)
     {
         var settings = options.Value;
-        var expires = DateTime.UtcNow.AddSeconds(settings.ExpiresInSeconds);
+        var ahora = DateTime.UtcNow;
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
@@ -21,16 +22,14 @@ public sealed class JwtTokenIssuer(IOptions<JwtOptions> options) : ITokenIssuer
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
-        foreach (var assignment in usuario.Roles)
-        {
-            claims.Add(new Claim("rol", $"{assignment.Rol.Modulo}_{assignment.Rol.Codigo}"));
-            claims.Add(new Claim("modulo", assignment.Rol.Modulo));
-        }
+        foreach (var rol in usuario.Roles.Select(x => $"{x.Rol.Modulo}_{x.Rol.Codigo}").Distinct())
+            claims.Add(new Claim("rol", rol));
+        foreach (var modulo in usuario.Roles.Select(x => x.Rol.Modulo).Distinct())
+            claims.Add(new Claim("modulo", modulo));
 
-        var key = new SymmetricSecurityKey(settings.SigningKey);
         var token = new JwtSecurityToken(settings.Issuer, settings.Audience, claims,
-            notBefore: DateTime.UtcNow, expires: expires,
-            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+            notBefore: ahora, expires: ahora.AddSeconds(settings.ExpiresInSeconds),
+            signingCredentials: new SigningCredentials(llave.Privada, LlaveFirmaJwt.Algoritmo));
         return (new JwtSecurityTokenHandler().WriteToken(token), settings.ExpiresInSeconds);
     }
 }

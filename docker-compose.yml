@@ -68,13 +68,16 @@ services:
     environment:
       ConnectionStrings__Seguridad: "Host=db-primaria;Port=5432;Database=hospital_seguridad;Username=seguridad_app;Password=${APP_DB_PASSWORD}"
       ConnectionStrings__SeguridadLectura: "Host=db-replica;Port=5432;Database=hospital_seguridad;Username=seguridad_app;Password=${APP_DB_PASSWORD}"
-      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Defina JWT_SIGNING_KEY en .env}
+      # Llave privada RS256 montada como secreto; nunca en variables ni en la imagen.
+      Jwt__PrivateKeyPath: /run/secrets/jwt_privada
       Jwt__Issuer: hospital-seguridad
       Jwt__Audience: hospital-api
       Jwt__ExpiresInSeconds: "3600"
       BootstrapAdmin__NombreUsuario: ${BOOTSTRAP_ADMIN_USUARIO:-}
       BootstrapAdmin__PersonalUuid: ${BOOTSTRAP_ADMIN_PERSONAL_UUID:-}
       BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    secrets:
+      - jwt_privada
     ports:
       - "127.0.0.1:8080:8080"
     # Contenedor endurecido: sistema de archivos de solo lectura, sin capacidades de Linux.
@@ -92,3 +95,8 @@ services:
 volumes:
   primaria-datos:
   replica-datos:
+
+# Llave privada RS256 (genérela con el comando del README). Nunca se sube al repositorio.
+secrets:
+  jwt_privada:
+    file: ./secretos/jwt-privada.pem

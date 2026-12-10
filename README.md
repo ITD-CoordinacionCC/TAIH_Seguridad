@@ -12,3 +12,16 @@ API ASP.NET Core del módulo de Seguridad Informática. El login humano es `POST
 - `src/TAIH.Seguridad.WebJobs`: worker.
 - `tests/TAIH.Seguridad.UnitTests`: pruebas unitarias y validación del modelo EF sin conexión.
 - `tests/TAIH.Seguridad.IntegrationTests`: pruebas PostgreSQL aisladas a base `_test`.
+
+## Tokens JWT (RS256) para los demás módulos
+
+Seguridad firma los tokens con **RS256**. La llave privada solo existe en esta API y es la única que puede firmar. Los demás módulos validan con la llave pública, que se publica en:
+
+- `GET /.well-known/jwks.json`: llave pública (`kty`, `use`, `alg`, `kid`, `n`, `e`).
+- `GET /.well-known/openid-configuration`: emisor y dirección del JWKS.
+
+Contrato del token: `iss = hospital-seguridad`, `aud = hospital-api`, `alg = RS256`, 3600 s; claims `sub` (UUID del usuario), `personalUuid`, `rol` (`MODULO_CODIGO`), `modulo` y `jti`.
+
+Configuración en un módulo .NET (no necesita ningún secreto de Seguridad):
+
+

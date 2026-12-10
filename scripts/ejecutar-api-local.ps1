@@ -30,8 +30,17 @@ Write-Host "Usuarios registrados: $usuarios"
 $env:ConnectionStrings__Seguridad = "Host=$Servidor;Port=$Puerto;Database=$Base;Username=$Usuario;Password=$password"
 if ($ConexionReplica) { $env:ConnectionStrings__SeguridadLectura = $ConexionReplica }
 
-# Llave JWT nueva en cada ejecución local: los tokens anteriores dejan de valer al reiniciar.
-$env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
+# Llave RS256 de desarrollo: se genera una sola vez en secretos\ (ignorado por git) y se reutiliza,
+# para que la llave pública de /.well-known/jwks.json no cambie entre reinicios.
+$llaveJwt = Join-Path $raiz "secretos\jwt-dev-privada.pem"
+if (-not (Test-Path $llaveJwt)) {
+    New-Item -ItemType Directory -Force (Split-Path $llaveJwt) | Out-Null
+    $rsa = [Security.Cryptography.RSA]::Create(3072)
+    try { Set-Content -Path $llaveJwt -Value $rsa.ExportPkcs8PrivateKeyPem() -Encoding ascii -NoNewline }
+    finally { $rsa.Dispose() }
+    Write-Host "Llave RS256 de desarrollo creada en $llaveJwt (no la suba al repositorio)."
+}
+$env:Jwt__PrivateKeyPath = $llaveJwt
 $env:Jwt__Issuer = "hospital-seguridad"
 $env:Jwt__Audience = "hospital-api"
 $env:Jwt__ExpiresInSeconds = "3600"
@@ -53,11 +62,12 @@ if ([int]$usuarios -eq 0) {
 try {
     Write-Host "`nAPI en http://localhost:5089  (Ctrl+C para detener)"
     Write-Host "Salud:  http://localhost:5089/api/health"
-    Write-Host "Login:  POST http://localhost:5089/api/auth/login`n"
+    Write-Host "Login:  POST http://localhost:5089/api/auth/login"
+    Write-Host "JWKS:   http://localhost:5089/.well-known/jwks.json`n"
     dotnet run --project (Join-Path $raiz "src\TAIH.Seguridad.Api\TAIH.Seguridad.Api.csproj") --launch-profile http
 }
 finally {
-    foreach ($v in "ConnectionStrings__Seguridad", "ConnectionStrings__SeguridadLectura", "Jwt__SigningKey",
+    foreach ($v in "ConnectionStrings__Seguridad", "ConnectionStrings__SeguridadLectura", "Jwt__PrivateKeyPath",
                    "BootstrapAdmin__NombreUsuario", "BootstrapAdmin__PersonalUuid", "BootstrapAdmin__Password") {
         Remove-Item "Env:$v" -ErrorAction SilentlyContinue
     }
