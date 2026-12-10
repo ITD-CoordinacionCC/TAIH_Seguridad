@@ -11,6 +11,7 @@ public sealed class SeguridadDbContext(DbContextOptions<SeguridadDbContext> opti
     public DbSet<Permiso> Permisos => Set<Permiso>();
     public DbSet<RolPermiso> RolesPermisos => Set<RolPermiso>();
     public DbSet<SesionUsuario> Sesiones => Set<SesionUsuario>();
+    public DbSet<AplicacionCliente> Aplicaciones => Set<AplicacionCliente>();
     public DbSet<BitacoraActividad> BitacoraActividades => Set<BitacoraActividad>();
     public DbSet<EventoSeguridad> EventosSeguridad => Set<EventoSeguridad>();
     public DbSet<IncidenteSeguridad> IncidentesSeguridad => Set<IncidenteSeguridad>();
@@ -98,6 +99,33 @@ public sealed class SeguridadDbContext(DbContextOptions<SeguridadDbContext> opti
             entity.Property(x => x.AgenteUsuario).HasColumnName("agente_usuario").HasMaxLength(500);
             entity.HasIndex(x => new { x.UsuarioId, x.ExpiraUtc });
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AplicacionCliente>(entity =>
+        {
+            entity.ToTable("aplicacion_cliente");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(x => x.ClientId).HasColumnName("client_id").HasMaxLength(60).IsRequired();
+            entity.Property(x => x.Nombre).HasColumnName("nombre").HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Modulo).HasColumnName("modulo").HasMaxLength(10).IsRequired();
+            entity.Property(x => x.Tipo).HasColumnName("tipo").HasMaxLength(15).IsRequired();
+            entity.Property(x => x.SecretoHash).HasColumnName("secreto_hash").HasMaxLength(100);
+            entity.Property(x => x.PermiteClientCredentials).HasColumnName("permite_client_credentials").IsRequired();
+            entity.Property(x => x.PermiteAuthorizationCode).HasColumnName("permite_authorization_code").IsRequired();
+            entity.Property(x => x.UrisRetorno).HasColumnName("uris_retorno").IsRequired();
+            entity.Property(x => x.UrisCierreSesion).HasColumnName("uris_cierre_sesion").IsRequired();
+            entity.Property(x => x.UrlInicio).HasColumnName("url_inicio").HasMaxLength(300);
+            entity.Property(x => x.Activo).HasColumnName("activo").IsRequired();
+            entity.Property(x => x.CreadoUtc).HasColumnName("creado_utc").IsRequired();
+            entity.Property(x => x.SecretoRotadoUtc).HasColumnName("secreto_rotado_utc");
+            entity.HasIndex(x => x.ClientId).IsUnique();
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_aplicacion_tipo", "tipo IN ('CONFIDENCIAL','PUBLICA')");
+                t.HasCheckConstraint("ck_aplicacion_secreto",
+                    "(tipo = 'CONFIDENCIAL' AND secreto_hash IS NOT NULL) OR (tipo = 'PUBLICA' AND secreto_hash IS NULL AND NOT permite_client_credentials)");
+            });
         });
 
         modelBuilder.Entity<BitacoraActividad>(entity =>

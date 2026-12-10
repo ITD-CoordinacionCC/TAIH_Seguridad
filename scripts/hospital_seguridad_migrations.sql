@@ -394,3 +394,46 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261210194425_AplicacionesClienteSso') THEN
+    CREATE TABLE seguridad.aplicacion_cliente (
+        id uuid NOT NULL,
+        client_id character varying(60) NOT NULL,
+        nombre character varying(120) NOT NULL,
+        modulo character varying(10) NOT NULL,
+        tipo character varying(15) NOT NULL,
+        secreto_hash character varying(100),
+        permite_client_credentials boolean NOT NULL,
+        permite_authorization_code boolean NOT NULL,
+        uris_retorno text[] NOT NULL,
+        uris_cierre_sesion text[] NOT NULL,
+        url_inicio character varying(300),
+        activo boolean NOT NULL,
+        creado_utc timestamp with time zone NOT NULL,
+        secreto_rotado_utc timestamp with time zone,
+        CONSTRAINT "PK_aplicacion_cliente" PRIMARY KEY (id),
+        CONSTRAINT ck_aplicacion_secreto CHECK ((tipo = 'CONFIDENCIAL' AND secreto_hash IS NOT NULL) OR (tipo = 'PUBLICA' AND secreto_hash IS NULL AND NOT permite_client_credentials)),
+        CONSTRAINT ck_aplicacion_tipo CHECK (tipo IN ('CONFIDENCIAL','PUBLICA'))
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261210194425_AplicacionesClienteSso') THEN
+    CREATE UNIQUE INDEX "IX_aplicacion_cliente_client_id" ON seguridad.aplicacion_cliente (client_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261210194425_AplicacionesClienteSso') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261210194425_AplicacionesClienteSso', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

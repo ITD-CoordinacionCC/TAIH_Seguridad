@@ -220,8 +220,23 @@ public sealed class PostgresApiLoginTests(PostgresApiFixture fixture)
 
         using var configuracion = JsonDocument.Parse(await fixture.Client.GetStringAsync("/.well-known/openid-configuration"));
         Assert.Equal("hospital-seguridad", configuracion.RootElement.GetProperty("issuer").GetString());
+        // Anuncia el SSO que sí existe (Authorization Code + PKCE S256 y client credentials)...
+        foreach (var anunciado in new[] { "authorization_endpoint", "token_endpoint", "end_session_endpoint" })
+            Assert.True(configuracion.RootElement.TryGetProperty(anunciado, out _), $"El Discovery debe anunciar '{anunciado}'.");
+        Assert.Equal(["S256"], configuracion.RootElement.GetProperty("code_challenge_methods_supported")
+            .EnumerateArray().Select(x => x.GetString()));
+        // ...y nada que no esté implementado.
+        Assert.False(configuracion.RootElement.TryGetProperty("userinfo_endpoint", out _));
         var jwksUri = new Uri(configuracion.RootElement.GetProperty("jwks_uri").GetString()!);
         var jwks = new Microsoft.IdentityModel.Tokens.JsonWebKeySet(await fixture.Client.GetStringAsync(jwksUri.PathAndQuery));
+
+        // Lo mismo que hace AddJwtBearer con o.Authority en los demás módulos: leer Discovery y descargar el JWKS.
+        var metadata = await Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfigurationRetriever.GetAsync(
+            new Uri(fixture.Client.BaseAddress!, "/.well-known/openid-configuration").ToString(),
+            new Microsoft.IdentityModel.Protocols.HttpDocumentRetriever(fixture.Client) { RequireHttps = false },
+            CancellationToken.None);
+        Assert.Equal("hospital-seguridad", metadata.Issuer);
+        Assert.NotEmpty(metadata.SigningKeys);
 
         var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler { MapInboundClaims = false };
         var principal = handler.ValidateToken(token, new Microsoft.IdentityModel.Tokens.TokenValidationParameters

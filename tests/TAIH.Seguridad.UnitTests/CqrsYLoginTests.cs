@@ -11,7 +11,8 @@ namespace TAIH.Seguridad.UnitTests;
 public sealed class CqrsTests
 {
     private static readonly Type[] RepositoriosEscritura =
-        [typeof(ILoginRepository), typeof(IUserAdministrationRepository), typeof(IRoleAdministrationRepository)];
+        [typeof(ILoginRepository), typeof(IUserAdministrationRepository), typeof(IRoleAdministrationRepository),
+         typeof(TAIH.Seguridad.Application.Aplicaciones.IAplicacionClienteRepository), typeof(ISesionRepository)];
 
     [Fact]
     public void TodaPeticionMediatR_EsComandoOConsulta()

@@ -56,6 +56,10 @@ public sealed class SeguridadLecturaRepository(SeguridadLecturaContextFactory fa
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Application.Aplicaciones.AplicacionResumen>> ListarAplicacionesAsync(CancellationToken cancellationToken) =>
+        (await Db.Aplicaciones.Where(a => a.Activo).OrderBy(a => a.Modulo).ThenBy(a => a.ClientId).ToListAsync(cancellationToken))
+            .Select(Application.Aplicaciones.AplicacionResumen.De).ToList();
+
     public ValueTask DisposeAsync() => _db?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     public void Dispose() => _db?.Dispose();

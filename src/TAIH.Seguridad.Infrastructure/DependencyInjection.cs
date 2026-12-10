@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<ILoginRepository, LoginRepository>();
         services.AddScoped<IUserAdministrationRepository, UserAdministrationRepository>();
         services.AddScoped<IRoleAdministrationRepository, RoleAdministrationRepository>();
+        services.AddScoped<Application.Aplicaciones.IAplicacionClienteRepository, AplicacionClienteRepository>();
+        services.AddScoped<ISesionRepository, SesionRepository>();
         return services;
     }
 }

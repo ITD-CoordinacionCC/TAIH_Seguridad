@@ -50,7 +50,7 @@ public sealed class LoginHandler(
             .ThenBy(x => x.Rol)
             .ToArray();
 
-        return new LoginResult(token, expiresIn, modulos);
+        return new LoginResult(token, expiresIn, modulos, usuario.Id);
     }
 }
 

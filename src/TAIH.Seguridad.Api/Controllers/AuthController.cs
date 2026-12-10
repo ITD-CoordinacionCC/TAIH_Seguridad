@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using TAIH.Seguridad.Api.Auth.Sso;
 using TAIH.Seguridad.Api.Contracts;
 using TAIH.Seguridad.Application.Auth;
 using TAIH.Seguridad.Application.Queries;
@@ -25,6 +26,7 @@ public sealed class AuthController(ISender sender) : ControllerBase
         try
         {
             var result = await sender.Send(new LoginCommand(request.NombreUsuario, request.Password), cancellationToken);
+            HttpContext.Items[UsuarioAutenticadoKey] = result.UsuarioId;
             return Ok(new TokenResponse(new TokenData("token", new TokenAttributes(
                 result.AccessToken, "Bearer", result.ExpiresIn, result.Modulos))));
         }
@@ -34,6 +36,39 @@ public sealed class AuthController(ISender sender) : ControllerBase
                 "CREDENCIALES_INVALIDAS", "Unauthorized", "Las credenciales proporcionadas no son válidas.", 401)]));
         }
     }
+
+    /// <summary>
+    /// Igual que <c>login</c>, pero además abre la sesión central de SEG (cookie HttpOnly) para el inicio
+    /// de sesión único. Lo usa la pantalla de login de SEG; los módulos usan /connect/authorize.
+    /// </summary>
+    [HttpPost("sesion")]
+    [EnableRateLimiting(TaihProteccion.PoliticaLogin)]
+    [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> IniciarSesion(LoginRequest request, [FromServices] ISesionRepository sesiones,
+        [FromServices] TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        var respuesta = await Login(request, cancellationToken);
+        if (respuesta is OkObjectResult { Value: TokenResponse token } &&
+            HttpContext.Items[UsuarioAutenticadoKey] is Guid usuarioId)
+        {
+            await SesionCentral.IniciarAsync(HttpContext, sesiones, usuarioId, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+            return Ok(token);
+        }
+        return respuesta;
+    }
+
+    /// <summary>Cierra la sesión central de SEG en este navegador (revoca la sesión en la base).</summary>
+    [HttpPost("cerrar-sesion")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CerrarSesion([FromServices] ISesionRepository sesiones,
+        [FromServices] TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        await SesionCentral.CerrarAsync(HttpContext, sesiones, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+        return NoContent();
+    }
+
+    private const string UsuarioAutenticadoKey = "taih.usuario-autenticado";
 
     /// <summary>Consulta: datos del usuario del token, leídos de la réplica.</summary>
     [HttpGet("me")]

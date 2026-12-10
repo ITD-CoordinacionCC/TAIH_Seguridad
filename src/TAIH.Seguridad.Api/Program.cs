@@ -9,6 +9,9 @@ using TAIH.Seguridad.Application.Auth;
 using TAIH.Seguridad.Api.Contracts;
 using TAIH.Seguridad.Api.Salud;
 using TAIH.Seguridad.SecurityLibrary;
+using System.Threading.RateLimiting;
+using TAIH.Seguridad.Api.Auth.Sso;
+using TAIH.Seguridad.Api.Controllers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,7 +40,19 @@ builder.Services.AddTaihProteccion(builder.Configuration);
 builder.Services.AddHealthChecks()
     .AddCheck<BasePrimariaHealthCheck>("primaria")
     .AddCheck<ReplicaLecturaHealthCheck>("replica");
-builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
+builder.Services.AddSingleton<JwtTokenIssuer>();
+builder.Services.AddSingleton<ITokenIssuer>(provider => provider.GetRequiredService<JwtTokenIssuer>());
+// SSO y tokens de servicio (OAuth 2.0 / OpenID Connect).
+builder.Services.AddSingleton<CodigosAutorizacion>();
+builder.Services.AddMemoryCache();
+builder.Services.AddRateLimiter(limiter => limiter.AddPolicy(ConnectController.PoliticaToken, context =>
+    RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            // Un backend canjea códigos de muchos usuarios desde la misma IP: más holgado que el login.
+            PermitLimit = builder.Configuration.GetValue("Sso:TokenPorMinutoPorIp", 60),
+            Window = TimeSpan.FromMinutes(1)
+        })));
 builder.Services.AddHostedService<AdminBootstrapService>();
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 // RS256: la llave privada firma aquí; los demás módulos validan con la pública de /.well-known/jwks.json.
@@ -108,7 +123,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
                 "ACCESO_DENEGADO", "Forbidden", "El usuario no tiene acceso al recurso solicitado.", 403)]));
         }
     };
-});
+}).AddCookie(SesionCentral.Esquema, SesionCentral.Configurar);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuthorizationHandler, ModuleAccessAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
@@ -130,6 +145,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     // Los 400 de validación son esperados; solo se registran como error los fallos reales.
     SuppressDiagnosticsCallback = context => context.Exception is FluentValidation.ValidationException
 });
+app.UseMiddleware<CorsAplicacionesMiddleware>();   // CORS de /connect/token para las apps registradas
 app.UseTaihProteccion();
 app.UseHttpsRedirection();
 // Pantalla de login (TypeScript compilado en wwwroot/js). Mismo origen que la API: no requiere CORS.

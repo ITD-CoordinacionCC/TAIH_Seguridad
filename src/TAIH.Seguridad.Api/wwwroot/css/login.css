@@ -181,3 +181,14 @@ input.input-validation-error { border-color: var(--error); }
     font-size: 0.75rem;
     padding: 1rem;
 }
+
+/* Botón "Abrir" de cada aplicación del módulo (SSO) */
+.boton-abrir {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 0.5rem;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.85rem;
+    text-decoration: none;
+    display: inline-block;
+}
