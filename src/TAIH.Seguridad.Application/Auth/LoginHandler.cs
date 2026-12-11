@@ -23,20 +23,22 @@ public sealed class LoginHandler(
         {
             // Mismo costo que verificar un hash real: el tiempo de respuesta no revela qué cuentas existen.
             passwordHasher.Hash(request.Password);
-            throw new InvalidCredentialsException();
+            throw new InvalidCredentialsException(MotivoRechazoLogin.UsuarioInexistente);
         }
 
         if (!usuario.Activo || usuario.EstaBloqueado(ahora))
         {
             passwordHasher.Hash(request.Password);
-            throw new InvalidCredentialsException();
+            throw new InvalidCredentialsException(
+                usuario.Activo ? MotivoRechazoLogin.CuentaBloqueada : MotivoRechazoLogin.CuentaInactiva, usuario.Id);
         }
 
         if (!passwordHasher.Verify(usuario, request.Password))
         {
             usuario.RegistrarIntentoFallido(MaximoIntentosFallidos, DuracionBloqueo, ahora);
             await repository.GuardarCambiosAsync(cancellationToken);
-            throw new InvalidCredentialsException();
+            throw new InvalidCredentialsException(MotivoRechazoLogin.ContrasenaIncorrecta, usuario.Id,
+                bloqueoActivado: usuario.EstaBloqueado(ahora));
         }
 
         if (usuario.RegistrarAccesoExitoso(ahora))
@@ -54,4 +56,24 @@ public sealed class LoginHandler(
     }
 }
 
-public sealed class InvalidCredentialsException : Exception { }
+/// <summary>
+/// Credenciales rechazadas. Al cliente siempre se le responde lo mismo; el motivo solo va a la bitácora.
+/// </summary>
+public sealed class InvalidCredentialsException(
+    MotivoRechazoLogin motivo = MotivoRechazoLogin.ContrasenaIncorrecta,
+    Guid? usuarioId = null,
+    bool bloqueoActivado = false) : Exception("Las credenciales proporcionadas no son válidas.")
+{
+    public MotivoRechazoLogin Motivo { get; } = motivo;
+    public Guid? UsuarioId { get; } = usuarioId;
+    /// <summary>Este intento fallido fue el que bloqueó la cuenta.</summary>
+    public bool BloqueoActivado { get; } = bloqueoActivado;
+}
+
+public enum MotivoRechazoLogin
+{
+    UsuarioInexistente,
+    CuentaInactiva,
+    CuentaBloqueada,
+    ContrasenaIncorrecta
+}

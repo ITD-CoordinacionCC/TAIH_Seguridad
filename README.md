@@ -78,6 +78,45 @@ Registrar la aplicación de un módulo (el secreto queda en `secretos\cliente-<c
 .\scripts\registrar-aplicacion.ps1 -ClientId far-backend -Nombre "Farmacia" -Modulo FAR -Sso -Servicio -UrisRetorno http://192.168.1.80:5000/signin-oidc -UrisCierreSesion http://192.168.1.80:5000/signout-callback-oidc -UrlInicio http://192.168.1.80:5000/
 ```
 
+## Bitácora de actividades (CU25, CU26, CU30, CU31)
+
+La API registra lo que pasa por Seguridad en `seguridad.bitacora_actividad`. Los registros solo se agregan: nunca se modifican ni se borran.
+
+- Se guardan en la base primaria con un DbContext propio.
+- Si el registro falla, queda en el log y la operación sigue.
+- Cada registro lleva la IP en `detalles`.
+- **Nunca** se guardan contraseñas, secretos ni tokens.
+
+| Acción | Resultado | Cuándo |
+|---|---|---|
+| `LOGIN` | `EXITO` / `FALLO` | Login por `/api/auth/login` o `/api/auth/sesion`. En un fallo, `detalles.motivo` es `USUARIO_INEXISTENTE`, `CUENTA_INACTIVA`, `CUENTA_BLOQUEADA` o `CONTRASENA_INCORRECTA`. `cuentaBloqueada: true` marca el intento que bloqueó la cuenta. El cliente siempre recibe el mismo 401. |
+| `SESION_CERRADA` | `EXITO` | Cierre de la sesión central (`/api/auth/cerrar-sesion` o `/connect/logout`) |
+| `ACCESO_MODULO` | `EXITO` / `DENEGADO` | Entrada a un módulo por SSO. Se niega si el usuario no tiene rol en el módulo. |
+| `CANJE_CODIGO` | `FALLO` | Código inválido o ya usado, PKCE incorrecto o sesión vencida en `/connect/token` |
+| `TOKEN_SERVICIO` | `EXITO` / `DENEGADO` | Token de servicio emitido, o negado a una aplicación sin permiso |
+| `AUTENTICACION_CLIENTE` | `FALLO` | `client_id` desconocido o secreto incorrecto |
+| `TOKEN_INVALIDO` | `FALLO` | Token alterado, vencido o con otra firma en la API de SEG (`motivo`: `TOKEN_EXPIRADO`, `FIRMA_INVALIDA`, etc.) |
+| `ACCESO_DENEGADO` | `DENEGADO` | Token válido sin el rol requerido (403). `recurso` es el método y la ruta. |
+| `USUARIO_CREADO`, `ROL_CREADO`, `APLICACION_REGISTRADA`, `SECRETO_ROTADO` | `EXITO` | Administración hecha por un `SEG_ADMIN`, que queda como actor |
+
+**Consulta (`SEG_ADMIN`):**
+
+```
+GET /api/bitacora?pagina=1&tamanoPagina=50&usuarioId=&actor=&modulo=&accion=&resultado=&desde=&hasta=
+```
+
+- Devuelve de la más reciente a la más antigua y se lee de la réplica.
+- Todos los filtros son opcionales.
+- `actor` busca por nombre de usuario, por el usuario intentado en un login o por `client_id`.
+- `desde` incluye y `hasta` excluye; se escriben en ISO 8601 (`2026-12-10T00:00:00Z`).
+- `tamanoPagina` admite hasta 200.
+
+**Actividades de otros módulos:** lo que pasa dentro de cada módulo solo lo puede informar ese módulo.
+
+- Con Quirófano está acordado que exponga `GET /api/externa/v1/bitacora-accesos` y que SEG lo consulte con su token de servicio (pendiente de implementar en `TAIH.Seguridad.WebJobs`).
+- Los registros que lleguen así se guardan con `modulo_origen` igual al módulo que los envía.
+- No se exportan reportes: todo queda en la base.
+
 ## Ambiente en red
 
 ```powershell

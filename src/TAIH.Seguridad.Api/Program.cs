@@ -12,6 +12,8 @@ using TAIH.Seguridad.SecurityLibrary;
 using System.Threading.RateLimiting;
 using TAIH.Seguridad.Api.Auth.Sso;
 using TAIH.Seguridad.Api.Controllers;
+using TAIH.Seguridad.Api.Auditoria;
+using TAIH.Seguridad.Application.Auditoria;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -107,6 +109,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
     options.Events = new JwtBearerEvents
     {
+        // Token alterado, vencido o firmado con otra llave (CU13, CU18). Nunca se guarda el token.
+        OnAuthenticationFailed = context => context.HttpContext.RequestServices.GetRequiredService<IBitacora>()
+            .RegistrarAsync(new Actividad(AccionesSeguridad.TokenInvalido, ResultadosActividad.Fallo,
+                Recurso: context.Request.Path.Value, TipoActor: TiposActor.Anonimo,
+                Detalles: new Dictionary<string, object?> { ["motivo"] = BitacoraActividades.MotivoTokenInvalido(context.Exception) })),
         OnChallenge = async context =>
         {
             context.HandleResponse();
@@ -117,6 +124,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         },
         OnForbidden = async context =>
         {
+            // Token válido sin el rol que pide el recurso (CU11, CU18).
+            await context.HttpContext.RequestServices.GetRequiredService<IBitacora>().RegistrarAsync(
+                BitacoraActividades.DelToken(context.Principal ?? context.HttpContext.User, AccionesSeguridad.AccesoDenegado,
+                    ResultadosActividad.Denegado, $"{context.Request.Method} {context.Request.Path.Value}"));
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsJsonAsync(new ApiErrorResponse([new ApiError(
@@ -125,6 +136,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 }).AddCookie(SesionCentral.Esquema, SesionCentral.Configurar);
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<IBitacora, BitacoraActividades>();
 builder.Services.AddScoped<IAuthorizationHandler, ModuleAccessAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("ModuleAccess", policy => policy.Requirements.Add(new ModuleAccessRequirement())));

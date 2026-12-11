@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TAIH.Seguridad.Application.Auditoria;
 using TAIH.Seguridad.Application.Queries;
 
 namespace TAIH.Seguridad.Infrastructure.Persistence.Lectura;
@@ -59,6 +60,31 @@ public sealed class SeguridadLecturaRepository(SeguridadLecturaContextFactory fa
     public async Task<IReadOnlyList<Application.Aplicaciones.AplicacionResumen>> ListarAplicacionesAsync(CancellationToken cancellationToken) =>
         (await Db.Aplicaciones.Where(a => a.Activo).OrderBy(a => a.Modulo).ThenBy(a => a.ClientId).ToListAsync(cancellationToken))
             .Select(Application.Aplicaciones.AplicacionResumen.De).ToList();
+
+    public async Task<Pagina<ActividadRegistrada>> ConsultarBitacoraAsync(int numeroPagina, int tamanoPagina,
+        FiltroBitacora filtro, CancellationToken cancellationToken)
+    {
+        var query = Db.BitacoraActividades.AsQueryable();
+        if (filtro.UsuarioId is { } usuarioId) query = query.Where(a => a.UsuarioId == usuarioId);
+        if (filtro.Actor is { } actor)
+            query = query.Where(a => a.ActorExternoId == actor || (a.Usuario != null && a.Usuario.NombreUsuario == actor));
+        if (filtro.Modulo is { } modulo) query = query.Where(a => a.ModuloOrigen == modulo);
+        if (filtro.Accion is { } accion) query = query.Where(a => a.Accion == accion);
+        if (filtro.Resultado is { } resultado) query = query.Where(a => a.Resultado == resultado);
+        if (filtro.DesdeUtc is { } desde) query = query.Where(a => a.FechaUtc >= desde);
+        if (filtro.HastaUtc is { } hasta) query = query.Where(a => a.FechaUtc < hasta);
+
+        var total = await query.CountAsync(cancellationToken);
+        var elementos = await query
+            .OrderByDescending(a => a.FechaUtc).ThenBy(a => a.Id)
+            .Skip((numeroPagina - 1) * tamanoPagina)
+            .Take(tamanoPagina)
+            .Select(a => new ActividadRegistrada(a.Id, a.FechaUtc, a.TipoActor, a.UsuarioId,
+                a.Usuario != null ? a.Usuario.NombreUsuario : null, a.ActorExternoId, a.ModuloOrigen, a.Accion,
+                a.Recurso, a.Resultado, a.DetallesJson))
+            .ToListAsync(cancellationToken);
+        return new Pagina<ActividadRegistrada>(elementos, numeroPagina, tamanoPagina, total);
+    }
 
     public ValueTask DisposeAsync() => _db?.DisposeAsync() ?? ValueTask.CompletedTask;
 

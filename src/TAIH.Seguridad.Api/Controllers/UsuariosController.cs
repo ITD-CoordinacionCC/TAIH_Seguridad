@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TAIH.Seguridad.Api.Auditoria;
 using TAIH.Seguridad.Api.Contracts;
+using TAIH.Seguridad.Application.Auditoria;
 using TAIH.Seguridad.Application.Auth;
 using TAIH.Seguridad.Application.Queries;
 
@@ -10,7 +12,7 @@ namespace TAIH.Seguridad.Api.Controllers;
 [ApiController]
 [Route("api/usuarios")]
 [Authorize(Roles = "SEG_ADMIN")]
-public sealed class UsuariosController(ISender sender) : ControllerBase
+public sealed class UsuariosController(ISender sender, IBitacora bitacora) : ControllerBase
 {
     /// <summary>Consulta (réplica).</summary>
     [HttpGet]
@@ -44,6 +46,12 @@ public sealed class UsuariosController(ISender sender) : ControllerBase
         {
             var id = await sender.Send(new CreateUserCommand(request.PersonalUuid, request.NombreUsuario,
                 request.Password, request.Roles), cancellationToken);
+            await bitacora.RegistrarAsync(BitacoraActividades.DelToken(User, AccionesSeguridad.UsuarioCreado,
+                ResultadosActividad.Exito, $"usuario/{id}", new Dictionary<string, object?>
+                {
+                    ["nombreUsuario"] = request.NombreUsuario,
+                    ["roles"] = request.Roles.Select(r => $"{r.Modulo}_{r.Codigo}".ToUpperInvariant()).ToArray()
+                }), cancellationToken);
             return StatusCode(StatusCodes.Status201Created, new { data = new { id } });
         }
         catch (UnknownRoleException)

@@ -129,6 +129,34 @@ public sealed class LoginBloqueoTests
         Assert.True(new LoginValidator().Validate(new LoginCommand(nombreUsuario, Password)).IsValid);
     }
 
+    [Fact]
+    public async Task Rechazos_InformanElMotivoParaLaBitacora()
+    {
+        var usuario = _repo.Agregar("almacen.sup", Password);
+
+        var inexistente = await Assert.ThrowsAsync<InvalidCredentialsException>(() =>
+            Handler().Handle(new LoginCommand("no.existe", Password), default));
+        Assert.Equal(MotivoRechazoLogin.UsuarioInexistente, inexistente.Motivo);
+        Assert.Null(inexistente.UsuarioId);
+
+        InvalidCredentialsException? ultimo = null;
+        for (var i = 0; i < LoginHandler.MaximoIntentosFallidos; i++)
+        {
+            ultimo = await Assert.ThrowsAsync<InvalidCredentialsException>(() =>
+                Handler().Handle(new LoginCommand("almacen.sup", "Incorrecta-1"), default));
+            Assert.Equal(MotivoRechazoLogin.ContrasenaIncorrecta, ultimo.Motivo);
+            Assert.Equal(usuario.Id, ultimo.UsuarioId);
+            Assert.Equal(i == LoginHandler.MaximoIntentosFallidos - 1, ultimo.BloqueoActivado);
+        }
+
+        var bloqueada = await Assert.ThrowsAsync<InvalidCredentialsException>(() =>
+            Handler().Handle(new LoginCommand("almacen.sup", Password), default));
+        Assert.Equal(MotivoRechazoLogin.CuentaBloqueada, bloqueada.Motivo);
+        Assert.False(bloqueada.BloqueoActivado);
+        // El mensaje es el mismo en todos los casos: no revela qué cuentas existen.
+        Assert.Equal(inexistente.Message, bloqueada.Message);
+    }
+
     private sealed class RelojFijo(DateTimeOffset inicio) : TimeProvider
     {
         private DateTimeOffset _ahora = inicio;

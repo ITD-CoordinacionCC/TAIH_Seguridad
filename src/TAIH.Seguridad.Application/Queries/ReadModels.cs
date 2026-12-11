@@ -23,4 +23,6 @@ public interface ISeguridadLecturaRepository
     Task<UsuarioResumen?> ObtenerUsuarioAsync(Guid id, CancellationToken cancellationToken);
     Task<IReadOnlyList<RolResumen>> ListarRolesAsync(string? modulo, CancellationToken cancellationToken);
     Task<IReadOnlyList<Aplicaciones.AplicacionResumen>> ListarAplicacionesAsync(CancellationToken cancellationToken);
+    Task<Pagina<Auditoria.ActividadRegistrada>> ConsultarBitacoraAsync(int numeroPagina, int tamanoPagina,
+        Auditoria.FiltroBitacora filtro, CancellationToken cancellationToken);
 }

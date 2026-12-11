@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TAIH.Seguridad.Api.Auditoria;
 using TAIH.Seguridad.Api.Contracts;
+using TAIH.Seguridad.Application.Auditoria;
 using TAIH.Seguridad.Application.Aplicaciones;
 
 namespace TAIH.Seguridad.Api.Controllers;
@@ -10,7 +12,7 @@ namespace TAIH.Seguridad.Api.Controllers;
 [ApiController]
 [Route("api/aplicaciones")]
 [Authorize(Roles = "SEG_ADMIN")]
-public sealed class AplicacionesController(ISender sender) : ControllerBase
+public sealed class AplicacionesController(ISender sender, IBitacora bitacora) : ControllerBase
 {
     /// <summary>Consulta (réplica). Nunca devuelve secretos.</summary>
     [HttpGet]
@@ -24,6 +26,12 @@ public sealed class AplicacionesController(ISender sender) : ControllerBase
         try
         {
             var registrada = await sender.Send(request, cancellationToken);
+            await bitacora.RegistrarAsync(BitacoraActividades.DelToken(User, AccionesSeguridad.AplicacionRegistrada,
+                ResultadosActividad.Exito, $"aplicacion/{registrada.ClientId}", new Dictionary<string, object?>
+                {
+                    ["modulo"] = request.Modulo?.Trim().ToUpperInvariant(),
+                    ["tipo"] = request.Tipo
+                }), cancellationToken);
             return StatusCode(StatusCodes.Status201Created, new { data = registrada, aviso = AvisoSecreto(registrada) });
         }
         catch (AplicacionDuplicadaException)
@@ -40,6 +48,8 @@ public sealed class AplicacionesController(ISender sender) : ControllerBase
         try
         {
             var registrada = await sender.Send(new RotarSecretoCommand(clientId), cancellationToken);
+            await bitacora.RegistrarAsync(BitacoraActividades.DelToken(User, AccionesSeguridad.SecretoRotado,
+                ResultadosActividad.Exito, $"aplicacion/{registrada.ClientId}"), cancellationToken);
             return Ok(new { data = registrada, aviso = AvisoSecreto(registrada) });
         }
         catch (AplicacionNoEncontradaException)

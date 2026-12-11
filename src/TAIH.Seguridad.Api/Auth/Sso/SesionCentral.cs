@@ -65,25 +65,26 @@ public static class SesionCentral
         return sesion;
     }
 
-    public static async Task CerrarAsync(HttpContext http, ISesionRepository repositorio, DateTime ahoraUtc,
+    /// <summary>Cierra la sesión del navegador. Devuelve la sesión revocada, o null si no había una.</summary>
+    public static async Task<SesionUsuario?> CerrarAsync(HttpContext http, ISesionRepository repositorio, DateTime ahoraUtc,
         CancellationToken cancellationToken)
     {
-        await RevocarAsync(http, repositorio, ahoraUtc, cancellationToken);
+        var revocada = await RevocarAsync(http, repositorio, ahoraUtc, cancellationToken);
         await http.SignOutAsync(Esquema);
+        return revocada;
     }
 
-    private static async Task RevocarAsync(HttpContext http, ISesionRepository repositorio, DateTime ahoraUtc,
+    private static async Task<SesionUsuario?> RevocarAsync(HttpContext http, ISesionRepository repositorio, DateTime ahoraUtc,
         CancellationToken cancellationToken)
     {
         var resultado = await http.AuthenticateAsync(Esquema);
-        if (resultado.Succeeded && Guid.TryParse(resultado.Principal?.FindFirst("sid")?.Value, out var sesionId))
-        {
-            var sesion = await repositorio.ObtenerAsync(sesionId, cancellationToken);
-            if (sesion is not null)
-            {
-                sesion.Revocar(ahoraUtc);
-                await repositorio.GuardarCambiosAsync(cancellationToken);
-            }
-        }
+        if (!resultado.Succeeded || !Guid.TryParse(resultado.Principal?.FindFirst("sid")?.Value, out var sesionId))
+            return null;
+
+        var sesion = await repositorio.ObtenerAsync(sesionId, cancellationToken);
+        if (sesion is null) return null;
+        sesion.Revocar(ahoraUtc);
+        await repositorio.GuardarCambiosAsync(cancellationToken);
+        return sesion;
     }
 }

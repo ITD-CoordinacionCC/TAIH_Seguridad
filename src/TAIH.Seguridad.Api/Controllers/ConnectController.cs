@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using TAIH.Seguridad.Api.Auth;
 using TAIH.Seguridad.Api.Auth.Sso;
 using TAIH.Seguridad.Application.Aplicaciones;
+using TAIH.Seguridad.Application.Auditoria;
 using TAIH.Seguridad.Application.Auth;
 using TAIH.Seguridad.Domain.Entities;
 using TAIH.Seguridad.Infrastructure.Auth;
@@ -30,6 +31,7 @@ public sealed class ConnectController(
     JwtTokenIssuer emisor,
     IOptions<JwtOptions> jwt,
     TimeProvider timeProvider,
+    IBitacora bitacora,
     ILogger<ConnectController> logger) : Controller
 {
     public const string PoliticaToken = "taih-token";
@@ -83,8 +85,15 @@ public sealed class ConnectController(
         if (!sesion.Usuario.Roles.Any(r => r.Rol.Modulo == aplicacion.Modulo))
         {
             logger.LogWarning("SSO denegado: el usuario {Usuario} no tiene roles en {Modulo}.", sesion.UsuarioId, aplicacion.Modulo);
+            await bitacora.RegistrarAsync(new Actividad(AccionesSeguridad.AccesoModulo, ResultadosActividad.Denegado,
+                sesion.UsuarioId, Recurso: aplicacion.ClientId,
+                Detalles: new Dictionary<string, object?> { ["modulo"] = aplicacion.Modulo, ["motivo"] = "SIN_ROL_EN_MODULO" }),
+                cancellationToken);
             return RegresarError(redirectUri, state, "access_denied", $"El usuario no tiene acceso al módulo {aplicacion.Modulo}.");
         }
+        await bitacora.RegistrarAsync(new Actividad(AccionesSeguridad.AccesoModulo, ResultadosActividad.Exito,
+            sesion.UsuarioId, Recurso: aplicacion.ClientId,
+            Detalles: new Dictionary<string, object?> { ["modulo"] = aplicacion.Modulo }), cancellationToken);
 
         var scopeEfectivo = string.Join(' ', (scope ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Where(s => s == "openid").Distinct());
@@ -109,7 +118,7 @@ public sealed class ConnectController(
 
         return grantType switch
         {
-            "client_credentials" => TokenServicio(aplicacion!),
+            "client_credentials" => await TokenServicioAsync(aplicacion!, cancellationToken),
             "authorization_code" => await CanjearCodigoAsync(aplicacion!, form, cancellationToken),
             "" => ErrorToken("invalid_request", "Falta grant_type."),
             _ => ErrorToken("unsupported_grant_type", "grant_type admitidos: authorization_code y client_credentials.")
@@ -124,7 +133,10 @@ public sealed class ConnectController(
         [FromQuery(Name = "state")] string? state,
         CancellationToken cancellationToken)
     {
-        await SesionCentral.CerrarAsync(HttpContext, sesiones, Ahora, cancellationToken);
+        var cerrada = await SesionCentral.CerrarAsync(HttpContext, sesiones, Ahora, cancellationToken);
+        if (cerrada is not null)
+            await bitacora.RegistrarAsync(new Actividad(AccionesSeguridad.SesionCerrada, ResultadosActividad.Exito,
+                cerrada.UsuarioId, Recurso: clientId ?? Request.Path.Value), cancellationToken);
 
         if (string.IsNullOrEmpty(postLogoutRedirectUri))
             return Redirect("/?sesion=cerrada");
@@ -138,13 +150,20 @@ public sealed class ConnectController(
         return Redirect(state is null ? postLogoutRedirectUri : QueryHelpers.AddQueryString(postLogoutRedirectUri, "state", state));
     }
 
-    private IActionResult TokenServicio(AplicacionCliente aplicacion)
+    private async Task<IActionResult> TokenServicioAsync(AplicacionCliente aplicacion, CancellationToken cancellationToken)
     {
+        var detalles = new Dictionary<string, object?> { ["modulo"] = aplicacion.Modulo };
         if (!aplicacion.EsConfidencial || !aplicacion.PermiteClientCredentials)
+        {
+            await RegistrarClienteAsync(AccionesSeguridad.TokenServicio, ResultadosActividad.Denegado, aplicacion.ClientId,
+                detalles, cancellationToken);
             return ErrorToken("unauthorized_client", "La aplicación no tiene permitido pedir tokens de servicio.");
+        }
 
         var (token, expira) = emisor.IssueServicio(aplicacion);
         logger.LogInformation("Token de servicio emitido para {ClientId} ({Modulo}).", aplicacion.ClientId, aplicacion.Modulo);
+        await RegistrarClienteAsync(AccionesSeguridad.TokenServicio, ResultadosActividad.Exito, aplicacion.ClientId,
+            detalles, cancellationToken);
         return Json(new { access_token = token, token_type = "Bearer", expires_in = expira });
     }
 
@@ -156,14 +175,17 @@ public sealed class ConnectController(
 
         var datos = codigos.Canjear(form["code"].ToString());
         if (datos is null || datos.ClientId != aplicacion.ClientId || datos.RedirectUri != form["redirect_uri"].ToString())
-            return ErrorToken("invalid_grant", "El código no es válido, ya se usó, expiró o no corresponde a esta aplicación.");
+            return await CanjeFallidoAsync(aplicacion, "CODIGO_INVALIDO",
+                "El código no es válido, ya se usó, expiró o no corresponde a esta aplicación.", cancellationToken);
         if (!Pkce.Verificar(form["code_verifier"].ToString(), datos.CodeChallenge))
-            return ErrorToken("invalid_grant", "El code_verifier no corresponde al code_challenge (PKCE).");
+            return await CanjeFallidoAsync(aplicacion, "PKCE_INVALIDO",
+                "El code_verifier no corresponde al code_challenge (PKCE).", cancellationToken);
 
         // La sesión central pudo cerrarse o el usuario bloquearse en estos segundos.
         var sesion = await sesiones.ObtenerAsync(datos.SesionId, cancellationToken);
         if (sesion is null || !sesion.EstaVigente(Ahora) || !sesion.Usuario.Activo || sesion.Usuario.EstaBloqueado(Ahora))
-            return ErrorToken("invalid_grant", "La sesión de Seguridad ya no está vigente.");
+            return await CanjeFallidoAsync(aplicacion, "SESION_NO_VIGENTE",
+                "La sesión de Seguridad ya no está vigente.", cancellationToken);
 
         var (accessToken, expira) = emisor.Issue(sesion.Usuario);
         var respuesta = new Dictionary<string, object>
@@ -212,7 +234,12 @@ public sealed class ConnectController(
 
         if (string.IsNullOrEmpty(clientId)) return (null, ClienteInvalido());
         var aplicacion = await aplicaciones.BuscarAsync(clientId, cancellationToken);
-        if (aplicacion is not { Activo: true }) return (null, ClienteInvalido());
+        if (aplicacion is not { Activo: true })
+        {
+            await RegistrarClienteAsync(AccionesSeguridad.AutenticacionCliente, ResultadosActividad.Fallo, clientId,
+                new Dictionary<string, object?> { ["motivo"] = "CLIENTE_DESCONOCIDO" }, cancellationToken);
+            return (null, ClienteInvalido());
+        }
 
         var autenticado = aplicacion.EsConfidencial
             ? SecretoCliente.Verificar(aplicacion.SecretoHash, secreto)
@@ -220,9 +247,26 @@ public sealed class ConnectController(
         if (!autenticado)
         {
             logger.LogWarning("Autenticación de cliente fallida para {ClientId} desde {Ip}.", clientId, HttpContext.Connection.RemoteIpAddress);
+            await RegistrarClienteAsync(AccionesSeguridad.AutenticacionCliente, ResultadosActividad.Fallo, clientId,
+                new Dictionary<string, object?> { ["motivo"] = "SECRETO_INCORRECTO", ["modulo"] = aplicacion.Modulo },
+                cancellationToken);
             return (null, ClienteInvalido());
         }
         return (aplicacion, null);
+    }
+
+    /// <summary>Actividad de una aplicación (no de una persona): el actor es su client_id.</summary>
+    private Task RegistrarClienteAsync(string accion, string resultado, string clientId,
+        IReadOnlyDictionary<string, object?> detalles, CancellationToken cancellationToken) =>
+        bitacora.RegistrarAsync(new Actividad(accion, resultado, ActorExternoId: clientId, Recurso: Request.Path.Value,
+            Detalles: detalles, TipoActor: TiposActor.Servicio), cancellationToken);
+
+    private async Task<IActionResult> CanjeFallidoAsync(AplicacionCliente aplicacion, string motivo, string descripcion,
+        CancellationToken cancellationToken)
+    {
+        await RegistrarClienteAsync(AccionesSeguridad.CanjeCodigo, ResultadosActividad.Fallo, aplicacion.ClientId,
+            new Dictionary<string, object?> { ["motivo"] = motivo, ["modulo"] = aplicacion.Modulo }, cancellationToken);
+        return ErrorToken("invalid_grant", descripcion);
     }
 
     private IActionResult ClienteInvalido()
