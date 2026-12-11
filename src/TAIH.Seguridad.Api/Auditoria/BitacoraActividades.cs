@@ -21,6 +21,10 @@ public sealed class BitacoraActividades(
     ILogger<BitacoraActividades> logger) : IBitacora
 {
     public async Task RegistrarAsync(Actividad actividad, CancellationToken cancellationToken = default)
+        => await RegistrarConfirmadoAsync(actividad, cancellationToken);
+
+    /// <summary>Registra y devuelve si el almacenamiento confirmó el evento.</summary>
+    public async Task<bool> RegistrarConfirmadoAsync(Actividad actividad, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -41,11 +45,13 @@ public sealed class BitacoraActividades(
             db.BitacoraActividades.Add(registro);
             // Sin el token de la petición: si el cliente se desconecta, la actividad se registra igual.
             await db.SaveChangesAsync(CancellationToken.None);
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "No se pudo registrar en la bitácora la actividad {Accion} ({Resultado}).",
                 actividad.Accion, actividad.Resultado);
+            return false;
         }
     }
 

@@ -113,6 +113,21 @@ GET /api/bitacora?pagina=1&tamanoPagina=50&usuarioId=&actor=&modulo=&accion=&res
 
 **Actividades de otros módulos:** lo que pasa dentro de cada módulo solo lo puede informar ese módulo.
 
+- Los módulos pueden enviar actividades en tiempo real con `POST /api/bitacora/actividades`, autenticando con un token de servicio obtenido mediante `client_credentials`. SEG deriva `modulo_origen` y el actor de servicio del token; el módulo no puede atribuir el evento a otro módulo.
+- Ejemplo de cuerpo (los campos `usuarioId`, `actorExternoId`, `recurso` y `detalles` son opcionales):
+
+```json
+{
+  "accion": "EXPEDIENTE_CONSULTADO",
+  "resultado": "EXITO",
+  "usuarioId": "00000000-0000-4000-8000-000000000001",
+  "recurso": "expediente/12345",
+  "detalles": { "folio": "12345", "origen": "consulta" }
+}
+```
+
+- Use `usuarioId` solo cuando sea el UUID de una persona registrada en SEG. Para identidades propias del módulo envíe `actorExternoId`; si omite ambos, el actor será el `client_id` del token. Se admite un objeto `detalles` de hasta 16 KB; nunca incluya contraseñas, secretos ni tokens. La respuesta es `200` al guardar, `400` si el JSON no cumple el contrato y `503` si no se pudo persistir.
+- El evento queda con fecha UTC de recepción en SEG y se puede consultar con `GET /api/bitacora` (solo `SEG_ADMIN`).
 - Con Quirófano está acordado que exponga `GET /api/externa/v1/bitacora-accesos` y que SEG lo consulte con su token de servicio (pendiente de implementar en `TAIH.Seguridad.WebJobs`).
 - Los registros que lleguen así se guardan con `modulo_origen` igual al módulo que los envía.
 - No se exportan reportes: todo queda en la base.

@@ -136,7 +136,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 }).AddCookie(SesionCentral.Esquema, SesionCentral.Configurar);
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton<IBitacora, BitacoraActividades>();
+builder.Services.AddSingleton<BitacoraActividades>();
+builder.Services.AddSingleton<IBitacora>(sp => sp.GetRequiredService<BitacoraActividades>());
 builder.Services.AddScoped<IAuthorizationHandler, ModuleAccessAuthorizationHandler>();
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("ModuleAccess", policy => policy.Requirements.Add(new ModuleAccessRequirement())));
