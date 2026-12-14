@@ -17,6 +17,14 @@ public sealed class OpcionesProteccion
     /// </summary>
     public string[] RedesPermitidas { get; set; } = [];
 
+    /// <summary>
+    /// Proxies inversos de confianza (nginx, IIS, balanceador), como IP o red CIDR (por ejemplo 10.0.0.5 o 10.0.0.0/24).
+    /// Solo de ellos se acepta <c>X-Forwarded-For</c> y <c>X-Forwarded-Proto</c>, así que los límites por IP, el filtro de
+    /// red y la bitácora ven la IP real del cliente y no la del proxy. Vacía (sin proxy): esas cabeceras se ignoran,
+    /// para que nadie pueda falsificar su IP y saltarse los límites.
+    /// </summary>
+    public string[] ProxiesConfiables { get; set; } = [];
+
     /// <summary>Orígenes del navegador autorizados (CORS), por ejemplo la pantalla de login.</summary>
     public string[] OrigenesPermitidos { get; set; } = [];
 

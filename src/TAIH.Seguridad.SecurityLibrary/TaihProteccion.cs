@@ -2,7 +2,9 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using IPNetwork = System.Net.IPNetwork;   // HttpOverrides tiene otro IPNetwork, obsoleto
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +32,22 @@ public static class TaihProteccion
         var redes = FiltroRed.ParsearRedes(opciones.RedesPermitidas);
         services.AddSingleton(opciones);
         services.AddSingleton(new FiltroRed(redes));
+
+        var proxies = ProxiesConfiables.Parsear(opciones.ProxiesConfiables);
+        if (proxies.Count > 0)
+        {
+            services.Configure<ForwardedHeadersOptions>(reenvio =>
+            {
+                reenvio.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                // Un solo salto: se toma la IP que agregó el proxy de confianza, no las que el cliente haya inventado antes.
+                reenvio.ForwardLimit = 1;
+                reenvio.RequireHeaderSymmetry = false;
+                // Por defecto ASP.NET confía en el loopback; aquí solo en los proxies configurados.
+                reenvio.KnownProxies.Clear();
+                reenvio.KnownIPNetworks.Clear();
+                foreach (var red in proxies) reenvio.KnownIPNetworks.Add(red);
+            });
+        }
 
         services.Configure<KestrelServerOptions>(kestrel =>
         {
@@ -85,9 +103,11 @@ public static class TaihProteccion
     /// <summary>Registra los middlewares. Llamar antes de UseAuthentication/UseAuthorization.</summary>
     public static IApplicationBuilder UseTaihProteccion(this IApplicationBuilder app)
     {
+        var opciones = app.ApplicationServices.GetRequiredService<OpcionesProteccion>();
+        // Primero: el resto (filtro de red, límites, bitácora) debe ver la IP real del cliente.
+        if (opciones.ProxiesConfiables.Any(p => !string.IsNullOrWhiteSpace(p))) app.UseForwardedHeaders();
         app.UseMiddleware<CabecerasSeguridadMiddleware>();
         app.UseMiddleware<FiltroRedMiddleware>();
-        var opciones = app.ApplicationServices.GetRequiredService<OpcionesProteccion>();
         if (opciones.OrigenesPermitidos.Length > 0) app.UseCors(PoliticaCors);
         app.UseRateLimiter();
         return app;
@@ -160,6 +180,32 @@ public sealed class FiltroRed(IReadOnlyList<IPNetwork> redes)
 
     public static IPAddress? Normalizar(IPAddress? ip) =>
         ip is { IsIPv4MappedToIPv6: true } ? ip.MapToIPv4() : ip;
+}
+
+/// <summary>Lectura de <see cref="OpcionesProteccion.ProxiesConfiables"/>: IP sola (un equipo) o red CIDR.</summary>
+public static class ProxiesConfiables
+{
+    public static IReadOnlyList<IPNetwork> Parsear(IEnumerable<string> valores)
+    {
+        var redes = new List<IPNetwork>();
+        foreach (var valor in valores.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim()))
+        {
+            IPNetwork red;
+            if (IPAddress.TryParse(valor, out var ip))
+                red = new IPNetwork(ip, ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128);
+            else if (!IPNetwork.TryParse(valor, out red))
+                throw new InvalidOperationException(
+                    $"Seguridad:Proteccion:ProxiesConfiables tiene un valor inválido: '{valor}'. Use una IP (10.0.0.5) o CIDR (10.0.0.0/24).");
+            if (red.PrefixLength == 0)
+                throw new InvalidOperationException(
+                    "Seguridad:Proteccion:ProxiesConfiables no admite /0: confiaría en cualquiera y permitiría falsificar la IP.");
+            redes.Add(red);
+            // Kestrel puede entregar una conexión IPv4 como ::ffff:a.b.c.d; se agrega también esa forma.
+            if (red.BaseAddress.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                redes.Add(new IPNetwork(red.BaseAddress.MapToIPv6(), 96 + red.PrefixLength));
+        }
+        return redes;
+    }
 }
 
 public sealed class FiltroRedMiddleware(RequestDelegate next, FiltroRed filtro, ILogger<FiltroRedMiddleware> logger)

@@ -155,8 +155,9 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     ExceptionHandler = ErroresNoControlados.ManejarAsync,
-    // Los 400 de validación son esperados; solo se registran como error los fallos reales.
-    SuppressDiagnosticsCallback = context => context.Exception is FluentValidation.ValidationException
+    // Los 400 de validación y los rechazos de Kestrel (413, cuerpo incompleto) son esperados;
+    // solo se registran como error los fallos reales.
+    SuppressDiagnosticsCallback = context => context.Exception is FluentValidation.ValidationException or BadHttpRequestException
 });
 app.UseMiddleware<CorsAplicacionesMiddleware>();   // CORS de /connect/token para las apps registradas
 app.UseTaihProteccion();

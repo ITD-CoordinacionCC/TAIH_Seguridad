@@ -266,6 +266,7 @@ app.MapPost("/login", ...).RequireRateLimiting(TaihProteccion.PoliticaLogin);   
       "PeticionesPorMinutoPorIp": 300,
       "LoginPorMinutoPorIp": 10,
       "RedesPermitidas": [ "10.0.0.0/8", "192.168.0.0/16" ],
+      "ProxiesConfiables": [ "10.0.0.5" ],
       "OrigenesPermitidos": [ "http://localhost:5173" ],
       "TamanoMaximoCuerpoBytes": 262144,
       "SegundosMaximosCabeceras": 15,
@@ -280,6 +281,7 @@ app.MapPost("/login", ...).RequireRateLimiting(TaihProteccion.PoliticaLogin);   
 | `PeticionesPorMinutoPorIp` | 300 | Límite global por IP. Excedido → 429. |
 | `LoginPorMinutoPorIp` | 10 | Solo cuenta los POST con la política `PoliticaLogin`. |
 | `RedesPermitidas` | vacío = todas | IP local siempre permitida. Fuera de la red → 403. |
+| `ProxiesConfiables` | vacío = sin proxy | IP o CIDR de su proxy inverso (nginx, IIS). **Obligatorio si hay proxy**: sin él, todos los clientes comparten la IP del proxy, así que un solo atacante agota el límite de login de todo el hospital. Solo de esas IPs se acepta `X-Forwarded-For`/`X-Forwarded-Proto` (un salto); de cualquier otra se ignoran, para que nadie falsifique su IP. No admite `/0`. Se toma la última IP de `X-Forwarded-For`, la que agrega el proxy, así que funciona tanto si el proxy la agrega como si la reemplaza (nginx: `proxy_set_header X-Forwarded-For $remote_addr;`, recomendado). |
 | `OrigenesPermitidos` | vacío = sin CORS | URLs exactas de sus frontends. |
 | `TamanoMaximoCuerpoBytes` | 262144 (256 KB) | Súbanlo solo si reciben archivos. |
 | `SegundosMaximosCabeceras` | 15 | Contra Slowloris. |

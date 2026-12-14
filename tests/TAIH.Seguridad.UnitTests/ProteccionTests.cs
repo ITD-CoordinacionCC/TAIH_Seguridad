@@ -118,4 +118,95 @@ public sealed class ProteccionTests
     {
         Assert.Throws<InvalidOperationException>(() => FiltroRed.ParsearRedes(["192.168.0.0/99"]));
     }
+
+    // --- Proxy inverso (H16) ---
+
+    private const string Proxy = "10.0.0.5";
+
+    private static Task<HttpContext> DesdeAsync(WebApplication app, string ipConexion, string? reenviadoPara,
+        string metodo = "GET", string ruta = "/ip") =>
+        app.GetTestServer().SendAsync(c =>
+        {
+            c.Request.Method = metodo;
+            c.Request.Path = ruta;
+            c.Connection.RemoteIpAddress = IPAddress.Parse(ipConexion);
+            if (reenviadoPara is not null) c.Request.Headers["X-Forwarded-For"] = reenviadoPara;
+        });
+
+    private static async Task<string> CuerpoAsync(HttpContext contexto)
+    {
+        // El TestServer entrega el cuerpo como un flujo de solo lectura, ya al inicio.
+        return await new StreamReader(contexto.Response.Body).ReadToEndAsync();
+    }
+
+    private static async Task<WebApplication> CrearAppConIpAsync(params (string Clave, string Valor)[] config)
+    {
+        var app = await CrearAppAsync(config);
+        app.MapGet("/ip", (HttpContext c) => c.Connection.RemoteIpAddress?.ToString() ?? "");
+        return app;
+    }
+
+    [Fact]
+    public async Task ProxyConfiable_LaIpEsLaDelCliente()
+    {
+        await using var app = await CrearAppConIpAsync(("ProxiesConfiables:0", Proxy));
+
+        Assert.Equal("192.168.10.25", await CuerpoAsync(await DesdeAsync(app, Proxy, "192.168.10.25")));
+        // La conexión IPv4 puede llegar como ::ffff:a.b.c.d.
+        Assert.Equal("192.168.10.26", await CuerpoAsync(await DesdeAsync(app, "::ffff:" + Proxy, "192.168.10.26")));
+    }
+
+    [Fact]
+    public async Task ProxyConfiable_SoloSeTomaElUltimoSalto()
+    {
+        await using var app = await CrearAppConIpAsync(("ProxiesConfiables:0", Proxy));
+
+        // El cliente inventa "1.2.3.4"; el proxy agrega su IP real al final.
+        Assert.Equal("192.168.10.25", await CuerpoAsync(await DesdeAsync(app, Proxy, "1.2.3.4, 192.168.10.25")));
+    }
+
+    [Fact]
+    public async Task SinProxyConfigurado_SeIgnoraXForwardedFor()
+    {
+        await using var app = await CrearAppConIpAsync();
+
+        Assert.Equal("192.168.10.25", await CuerpoAsync(await DesdeAsync(app, "192.168.10.25", "8.8.8.8")));
+    }
+
+    [Fact]
+    public async Task ProxyConfiable_UnEquipoQueNoEsElProxyNoPuedeFalsificarSuIp()
+    {
+        await using var app = await CrearAppConIpAsync(("ProxiesConfiables:0", Proxy));
+
+        Assert.Equal("192.168.10.99", await CuerpoAsync(await DesdeAsync(app, "192.168.10.99", "8.8.8.8")));
+    }
+
+    [Fact]
+    public async Task ProxyConfiable_CadaClienteTieneSuPropioLimiteDeLogin()
+    {
+        await using var app = await CrearAppAsync(("ProxiesConfiables:0", Proxy), ("LoginPorMinutoPorIp", "1"));
+
+        // Todo llega desde el proxy, pero cada cliente gasta su propio intento.
+        Assert.Equal(200, (await DesdeAsync(app, Proxy, "192.168.10.1", "POST", "/api/login")).Response.StatusCode);
+        Assert.Equal(200, (await DesdeAsync(app, Proxy, "192.168.10.2", "POST", "/api/login")).Response.StatusCode);
+        Assert.Equal(429, (await DesdeAsync(app, Proxy, "192.168.10.1", "POST", "/api/login")).Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ProxyConfiable_ElFiltroDeRedRevisaAlCliente()
+    {
+        await using var app = await CrearAppConIpAsync(("ProxiesConfiables:0", Proxy), ("RedesPermitidas:0", "192.168.0.0/16"));
+
+        Assert.Equal(200, (await DesdeAsync(app, Proxy, "192.168.10.25")).Response.StatusCode);
+        Assert.Equal(403, (await DesdeAsync(app, Proxy, "8.8.8.8")).Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("0.0.0.0/0")]
+    [InlineData("no-es-ip")]
+    [InlineData("10.0.0.0/99")]
+    public void ProxiesConfiables_RechazaConfiguracionInvalida(string valor)
+    {
+        Assert.Throws<InvalidOperationException>(() => ProxiesConfiables.Parsear([valor]));
+    }
 }
